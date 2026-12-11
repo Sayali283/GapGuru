@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Compass, Lock, Mail, Sparkles } from "lucide-react";
+import { ArrowRight, Compass, Lock, Mail } from "lucide-react";
 import { useAppState } from "@/context/AppStateContext";
 import { apiClient, setStoredToken } from "@/lib/api/client";
 import { Floating3DScene } from "@/components/motion/Floating3DScene";

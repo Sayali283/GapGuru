@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
@@ -245,11 +246,12 @@ export default function LandingPage() {
               data-core-float
               className="glass-panel overflow-hidden rounded-xl p-3"
             >
-              <div className="aspect-square overflow-hidden rounded-lg border border-white/[0.06] bg-[#040814]">
-                <img
+              <div className="relative aspect-square overflow-hidden rounded-lg border border-white/[0.06] bg-[#040814]">
+                <Image
                   src="/images/mindtrace-core.jpg"
                   alt="MINDTRACE 3D Neural Core"
-                  className="h-full w-full object-cover"
+                  fill
+                  className="object-cover"
                 />
               </div>
             </div>
@@ -338,11 +340,12 @@ export default function LandingPage() {
             </div>
 
             <div className="lg:col-span-6">
-              <div className="overflow-hidden rounded-lg border border-white/[0.08]">
-                <img
+              <div className="relative h-60 overflow-hidden rounded-lg border border-white/[0.08] sm:h-72">
+                <Image
                   src="/images/learning-nodes.jpg"
                   alt="Python, DBMS, and Statistics visual overview"
-                  className="h-60 w-full object-cover sm:h-72"
+                  fill
+                  className="object-cover"
                 />
               </div>
             </div>

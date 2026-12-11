@@ -40,8 +40,6 @@ export interface AssessmentQuestion {
   topicName: string;
   prompt: string;
   options: string[];
-  correctIndex: number;
-  explanation: string;
 }
 
 export interface DiagnosisOutput {
@@ -76,7 +74,6 @@ export interface MindtraceScenario {
   topicName: string;
   initialQuestion: string;
   initialOptions: string[];
-  correctInitialIndex: number;
   defaultReasoning: string;
   diagnosisByLang: Record<SupportedLanguage, DiagnosisOutput>;
   challengeByLang: Record<
@@ -90,8 +87,6 @@ export interface MindtraceScenario {
   >;
   transferQuestion: string;
   transferOptions: string[];
-  correctTransferIndex: number;
-  transferExplanation: string;
 }
 
 export interface MisconceptionRecord {

@@ -153,9 +153,6 @@ export const ASSESSMENT_QUESTIONS: Record<string, AssessmentQuestion[]> = {
       prompt:
         "What does `append_item(2)` return after `append_item(1)` was already called on `def append_item(x, lst=[]): lst.append(x); return lst`?",
       options: ["[2]", "[1, 2]", "TypeError", "[2, 1]"],
-      correctIndex: 1,
-      explanation:
-        "Default arguments in Python are evaluated once at function definition time (`def`), not on each call, so `lst` is shared across calls.",
     },
     {
       id: "q-py-2",
@@ -164,9 +161,6 @@ export const ASSESSMENT_QUESTIONS: Record<string, AssessmentQuestion[]> = {
       prompt:
         "Given `a = [1, 2]; b = a; b.append(3)`, what is `a`?",
       options: ["[1, 2]", "[1, 2, 3]", "None", "Raises ValueError"],
-      correctIndex: 1,
-      explanation:
-        "`b = a` binds `b` to the exact same list object in memory rather than creating a copy.",
     },
     {
       id: "q-py-3",
@@ -179,9 +173,6 @@ export const ASSESSMENT_QUESTIONS: Record<string, AssessmentQuestion[]> = {
         "At module import time",
         "Only after `return` is reached",
       ],
-      correctIndex: 1,
-      explanation:
-        "Calling a generator function returns a generator iterator; execution pauses until `next()` is invoked.",
     },
   ],
   "subj-dbms": [
@@ -196,9 +187,6 @@ export const ASSESSMENT_QUESTIONS: Record<string, AssessmentQuestion[]> = {
         "Zero rows (empty set)",
         "A syntax error",
       ],
-      correctIndex: 2,
-      explanation:
-        "`bonus = NULL` evaluates to `UNKNOWN`, never `TRUE`. You must use `IS NULL`.",
     },
     {
       id: "q-db-2",
@@ -206,8 +194,6 @@ export const ASSESSMENT_QUESTIONS: Record<string, AssessmentQuestion[]> = {
       topicName: "Normalization & Functional Dependencies",
       prompt: "Which normal form eliminates transitive dependencies of non-prime attributes on a candidate key?",
       options: ["1NF", "2NF", "3NF", "4NF"],
-      correctIndex: 2,
-      explanation: "Third Normal Form (3NF) removes transitive functional dependencies.",
     },
     {
       id: "q-db-3",
@@ -215,8 +201,6 @@ export const ASSESSMENT_QUESTIONS: Record<string, AssessmentQuestion[]> = {
       topicName: "Transaction Isolation Levels",
       prompt: "Which anomaly is prevented by `READ COMMITTED` in standard SQL?",
       options: ["Dirty reads", "Phantom reads", "Lost updates", "Serialization skew"],
-      correctIndex: 0,
-      explanation: "`READ COMMITTED` ensures a transaction only reads committed data, preventing dirty reads.",
     },
   ],
   "subj-stats": [
@@ -232,9 +216,6 @@ export const ASSESSMENT_QUESTIONS: Record<string, AssessmentQuestion[]> = {
         "A confounding variable (summer temperature) drives both",
         "Correlation coefficient is invalid above 0.8",
       ],
-      correctIndex: 2,
-      explanation:
-        "Strong correlation between two variables can be driven by a third confounding variable—here, warm weather.",
     },
     {
       id: "q-st-2",
@@ -247,9 +228,6 @@ export const ASSESSMENT_QUESTIONS: Record<string, AssessmentQuestion[]> = {
         "The effect size is 97% important",
         "The experiment has 3% measurement error",
       ],
-      correctIndex: 1,
-      explanation:
-        "The p-value is P(data as extreme or more | H0 is true), not P(H0 is true | data).",
     },
     {
       id: "q-st-3",
@@ -258,9 +236,6 @@ export const ASSESSMENT_QUESTIONS: Record<string, AssessmentQuestion[]> = {
       prompt:
         "A test is 99% accurate, but the condition affects only 1 in 10,000 people. If someone tests positive, the probability they actually have the condition is:",
       options: ["99%", "Around 50%", "Under 10% (very low due to base rate)", "0%"],
-      correctIndex: 2,
-      explanation:
-        "With a very low base rate (0.01%), false positives (1% of 9,999 ≈ 100) far outnumber true positives (~1).",
     },
   ],
 };
@@ -278,7 +253,6 @@ export const MINDTRACE_SCENARIOS: Record<string, MindtraceScenario> = {
       "Valid — positive correlation always means the first variable causes the second.",
       "Invalid — only negative correlations can indicate causation.",
     ],
-    correctInitialIndex: 1,
     defaultReasoning:
       "Since r = 0.84 is very close to 1.0, carrying the calculator directly helps students get higher scores.",
     diagnosisByLang: {
@@ -362,9 +336,6 @@ export const MINDTRACE_SCENARIOS: Record<string, MindtraceScenario> = {
       "Drop the study because r is below 0.90.",
       "Assume recovery causes people to visit clinics more often.",
     ],
-    correctTransferIndex: 1,
-    transferExplanation:
-      "Checking for confounders (insurance, nutrition, severity) or running an RCT isolates true causal effect from observational correlation.",
   },
 
   "topic-py-mutable": {
@@ -379,7 +350,6 @@ export const MINDTRACE_SCENARIOS: Record<string, MindtraceScenario> = {
       "Raises an UnboundLocalError on the second call.",
       "Returns ['ai'] because default arguments are immutable.",
     ],
-    correctInitialIndex: 1,
     defaultReasoning:
       "Every time you call add_tag('ml'), Python re-runs the function header tags=[] and creates a fresh empty list.",
     diagnosisByLang: {
@@ -463,9 +433,6 @@ export const MINDTRACE_SCENARIOS: Record<string, MindtraceScenario> = {
       "Change `{}` to `dict()` in the function signature.",
       "Use a global dictionary instead.",
     ],
-    correctTransferIndex: 1,
-    transferExplanation:
-      "Using `history=None` and creating `{}` inside the function body ensures a fresh dictionary on every call.",
   },
 
   "topic-db-null": {
@@ -480,7 +447,6 @@ export const MINDTRACE_SCENARIOS: Record<string, MindtraceScenario> = {
       "NULL is treated as an empty string '' which equals 'Merit'.",
       "The `!=` operator only works on integers.",
     ],
-    correctInitialIndex: 1,
     defaultReasoning:
       "NULL means nothing, so nothing is obviously not equal to 'Merit', which should be TRUE.",
     diagnosisByLang: {
@@ -564,9 +530,6 @@ export const MINDTRACE_SCENARIOS: Record<string, MindtraceScenario> = {
       "WHERE discount_code IS NULL OR discount_code != 'VIP20'",
       "WHERE NOT (discount_code = NULL)",
     ],
-    correctTransferIndex: 2,
-    transferExplanation:
-      "`IS NULL` explicitly catches missing values while `!= 'VIP20'` catches known non-VIP20 codes.",
   },
 };
 

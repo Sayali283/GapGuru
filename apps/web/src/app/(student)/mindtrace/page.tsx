@@ -38,7 +38,6 @@ function MindtraceContent() {
   const searchParams = useSearchParams();
   const {
     profile,
-    recordMindtraceOutcome,
     backendOnline,
     refreshFromBackend,
   } = useAppState();
@@ -279,28 +278,9 @@ function MindtraceContent() {
       }
     }
 
-    const transferCorrect = transferAnswer === scenario.correctTransferIndex;
-    let outcome: MindtraceOutcome = "unresolved";
-    if (evaluation.evaluation === "strong" && transferCorrect) {
-      outcome = "corrected";
-    } else if (
-      (evaluation.evaluation === "partial" && transferCorrect) ||
-      (evaluation.evaluation === "strong" && !transferCorrect)
-    ) {
-      outcome = "developing";
-    }
-
-    setFinalOutcome(outcome);
-    setTransferExplanation(scenario.transferExplanation);
-    recordMindtraceOutcome(
-      scenario.topicId,
-      scenario.topicName,
-      scenario.subjectName,
-      outcome,
-      diagnosis.misconception_code,
-      scenario.topicName
+    setErrorMsg(
+      "Backend API offline — connect to http://localhost:8000 to verify and score your transfer answer."
     );
-    setStage("outcome");
   };
 
   const currentStepIdx = STAGES.findIndex((s) => s.id === stage);
@@ -679,7 +659,7 @@ function MindtraceContent() {
                   Outcome: {finalOutcome}
                 </h2>
                 <p className="mt-2 text-sm text-slate-200">
-                  {transferExplanation || scenario.transferExplanation}
+                  {transferExplanation}
                 </p>
               </div>
               <CheckCircle2 className="h-12 w-12 shrink-0 text-emerald-300" />
