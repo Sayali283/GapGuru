@@ -36,17 +36,18 @@ interface AppStateContextValue {
   lastAssessmentScore: number | null;
   setLastAssessmentScore: (score: number) => void;
   backendOnline: boolean;
+  hydrated: boolean;
   refreshFromBackend: () => Promise<void>;
   signOut: () => void;
   resetDemoState: () => void;
 }
 
 const DEFAULT_PROFILE: StudentProfile = {
-  name: "Aarav Kulkarni",
-  email: "aarav.k@college.edu",
-  educationLevel: "B.Tech Computer Science (Sem 4)",
+  name: "",
+  email: "",
+  educationLevel: "",
   preferredLanguage: "en",
-  isAuthenticated: true,
+  isAuthenticated: false,
 };
 
 const INITIAL_TUTOR_MESSAGES: TutorMessage[] = [
@@ -78,18 +79,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       await apiClient.health();
       setBackendOnline(true);
 
-      // Auto-authenticate demo user if no token yet so first-time visitors get live backend immediately
-      let token = getStoredToken();
-      if (!token) {
-        try {
-          const auth = await apiClient.login("aarav.k@college.edu", "demo1234");
-          setStoredToken(auth.access_token);
-          token = auth.access_token;
-        } catch {
-          // ignore if demo user not present
-        }
-      }
-
+      const token = getStoredToken();
       if (token) {
         const [me, subjRes, mapRes] = await Promise.all([
           apiClient.getMe(),
@@ -279,6 +269,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         lastAssessmentScore,
         setLastAssessmentScore,
         backendOnline,
+        hydrated,
         refreshFromBackend,
         signOut,
         resetDemoState,

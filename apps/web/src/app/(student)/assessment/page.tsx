@@ -35,7 +35,6 @@ function AssessmentContent() {
   const searchParams = useSearchParams();
   const {
     subjects,
-    updateTopicProficiency,
     setLastAssessmentScore,
     backendOnline,
     refreshFromBackend,
@@ -56,6 +55,7 @@ function AssessmentContent() {
   const [scorePct, setScorePct] = useState(0);
   const [resultsMap, setResultsMap] = useState<Record<string, GradedResult>>({});
   const [loading, setLoading] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const loadAssessment = async (subjId: string) => {
     setAnswers({});
@@ -100,6 +100,7 @@ function AssessmentContent() {
 
   const handleSubmit = async () => {
     if (questions.length === 0) return;
+    setSubmitError(null);
 
     if (backendOnline && assessmentId && getStoredToken()) {
       setLoading(true);
@@ -116,32 +117,18 @@ function AssessmentContent() {
         setSubmitted(true);
         setLoading(false);
         return;
-      } catch {
-        // fallback
+      } catch (err) {
+        setSubmitError(
+          err instanceof Error ? err.message : "Failed to submit assessment."
+        );
+        setLoading(false);
+        return;
       }
-      setLoading(false);
     }
 
-    const fallbackList = ASSESSMENT_QUESTIONS[selectedSubjectId] ?? [];
-    let correctCount = 0;
-    const map: Record<string, GradedResult> = {};
-    fallbackList.forEach((q) => {
-      const isCorrect = answers[q.id] === q.correctIndex;
-      if (isCorrect) correctCount += 1;
-      updateTopicProficiency(q.topicId, isCorrect ? 84 : 38);
-      map[q.id] = {
-        question_id: q.id,
-        topic_id: q.topicId,
-        is_correct: isCorrect,
-        correct_index: q.correctIndex,
-        explanation: q.explanation,
-      };
-    });
-    const pct = Math.round((correctCount / fallbackList.length) * 100);
-    setResultsMap(map);
-    setScorePct(pct);
-    setLastAssessmentScore(pct);
-    setSubmitted(true);
+    setSubmitError(
+      "Backend API offline — connect to http://localhost:8000 to score your assessment deterministically."
+    );
   };
 
   return (
@@ -218,6 +205,12 @@ function AssessmentContent() {
       {loading && (
         <div className="font-mono text-xs text-cyan-300">
           Syncing diagnostic with backend...
+        </div>
+      )}
+
+      {submitError && (
+        <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-xs text-rose-200">
+          {submitError}
         </div>
       )}
 
