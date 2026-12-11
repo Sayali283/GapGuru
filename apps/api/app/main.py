@@ -1,56 +1,57 @@
 import uuid
-from collections.abc import Awaitable, Callable
-
-from fastapi import FastAPI, HTTPException, Request, Response
-from fastapi.exceptions import RequestValidationError
+from contextlib import asynccontextmanager
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from app.api.v1.router import router as v1_router
+from app.core.config import settings
+from app.db.database import Base, SessionLocal, engine
+from app.db.seed import run_seed
 
-from app.api.v1.router import api_router
-from app.core.config import get_settings
-from app.core.errors import (
-    AppError,
-    app_error_handler,
-    http_exception_handler,
-    validation_exception_handler,
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    Base.metadata.create_all(bind=engine)
+    db = SessionLocal()
+    try:
+        run_seed(db)
+    finally:
+        db.close()
+    yield
+
+
+app = FastAPI(title="GapGuru // MINDTRACE API", version="1.0.0", lifespan=lifespan)
+
+origins = [o.strip() for o in settings.allowed_origins.split(",") if o.strip()]
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=origins or ["http://localhost:3000", "http://localhost:3001"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 
-def create_app() -> FastAPI:
-    """Create and configure the FastAPI application."""
-    settings = get_settings()
+@app.middleware("http")
+async def add_request_id_header(request: Request, call_next):
+    request_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
+    response = await call_next(request)
+    response.headers["X-Request-ID"] = request_id
+    return response
 
-    app = FastAPI(
-        title="GapGuru API",
-        version="0.1.0",
-        docs_url="/docs" if settings.app_env != "production" else None,
-        redoc_url=None,
+
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception):
+    return JSONResponse(
+        status_code=500,
+        content={
+            "error": {
+                "code": "INTERNAL_SERVER_ERROR",
+                "message": "An unexpected error occurred.",
+                "request_id": str(uuid.uuid4()),
+            }
+        },
     )
 
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=settings.cors_origins,
-        allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
-    )
 
-    @app.middleware("http")
-    async def attach_request_id(
-        request: Request, call_next: Callable[[Request], Awaitable[Response]]
-    ) -> Response:
-        request.state.request_id = str(uuid.uuid4())
-        response = await call_next(request)
-        response.headers["X-Request-ID"] = request.state.request_id
-        return response
-
-    app.add_exception_handler(AppError, app_error_handler)  # type: ignore[arg-type]
-    app.add_exception_handler(HTTPException, http_exception_handler)  # type: ignore[arg-type]
-    app.add_exception_handler(
-        RequestValidationError, validation_exception_handler  # type: ignore[arg-type]
-    )
-
-    app.include_router(api_router, prefix="/api/v1")
-    return app
-
-
-app = create_app()
+app.include_router(v1_router)
