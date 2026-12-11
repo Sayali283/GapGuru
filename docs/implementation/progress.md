@@ -1,30 +1,28 @@
 # Project Progress — GapGuru (24-Hour Hackathon)
 
-> **Owner:** Member 3 (Rasika Babe — Backend & Integration Owner)  
+> **User:** Member 2 (Rasika Babe — AI Owner)  
 > **Last Updated:** 2026-12-11 (End of Day 1)
 
 ## Milestone Tracker
 
-| Milestone | Window | Status | Key Deliverables | Verification |
+| Milestone | Window | Status | Primary Owner(s) | Key Deliverables |
 |---|---|---|---|---|
-| 1. Foundation | Hours 00–02 | **Done** | Monorepo (`apps/api`, `apps/web`), `.env.example`, `.gitignore`, CI, `GET /api/v1/health`, route placeholders | `ruff`, `pytest`, `tsc`, `eslint`, `next build`, GitHub Actions CI (`f0aa8fb`) ✅ |
-| 2. Auth & Data | Hours 02–05 | **Next** | Supabase JWT validation, 11 SQLAlchemy models, Alembic migration, `seed_demo_data.py`, `/users/me`, `/subjects` | Pending |
-| 3. Assessment & Skill Gaps | Hours 05–08 | Pending | `/assessments/generate`, `/assessments/{id}` (no keys), `/submit` (deterministic scoring), `/skills/insights`, `/skills/gaps` | Pending |
-| 4. Multilingual Tutor | Hours 08–11 | Pending | `GeminiAdapter` contract, `/tutor/sessions`, `/messages` (`en`, `hi`, `mr`), persistence, error handling | Pending |
-| 5. MINDTRACE Core | Hours 11–16 | Pending | State machine, `/reasoning`, `/challenge`, `/teachback`, `/transfer`, `/map`, transactional persistence | Pending |
-| 6. MINDTRACE UI & Dashboard | Hours 16–18 | Pending | Full MINDTRACE journey UI, Map integration, next-action recommendations | Pending |
-| 7. Integration & Testing | Hours 18–20 | Pending | Pytest full suite, Vitest, Playwright critical path, security/ownership audit | Pending |
-| 8. Deployment & Smoke Test | Hours 20–24 | Pending | Render (API) + Vercel (Web), CORS, deployed end-to-end smoke test, demo rehearsal | Pending |
+| 1. Foundation | Hours 00–02 | **Done** | Repo Bootstrap (Done) | Monorepo (`apps/api`, `apps/web`), `.env.example`, `.gitignore`, CI, `GET /api/v1/health`, route placeholders |
+| 2. Auth & Data | Hours 02–05 | Pending | Member 3 | Supabase JWT validation, 11 SQLAlchemy models, Alembic migration, `seed_demo_data.py`, `/users/me`, `/subjects` |
+| 3. Assessment & Skill Gaps | Hours 05–08 | Pending | Member 3 + Member 1 | `/assessments/generate`, `/assessments/{id}`, `/submit`, `/skills/insights`, `/skills/gaps` |
+| 4. Multilingual Tutor (AI) | Hours 08–11 | **Next for Member 2** | **Member 2** + Member 3 + Member 1 | `GeminiAdapter`, versioned prompts (`en`, `hi`, `mr`), tutor generation, timeout/retry/error handling |
+| 5. MINDTRACE AI & Core | Hours 11–16 | **Next for Member 2** | **Member 2** + Member 3 | Structured diagnosis, targeted challenge, teach-back rubric eval, distinct transfer question (M2); state machine & DB (M3) |
+| 6. MINDTRACE UI & Dashboard | Hours 16–18 | Pending | Member 1 + Member 3 | Full MINDTRACE journey UI, Map integration, next-action recommendations |
+| 7. Integration & Testing | Hours 18–20 | Pending | All | Pytest (including mocked Gemini failure tests), Vitest, Playwright, security/ownership audit |
+| 8. Deployment & Smoke Test | Hours 20–24 | Pending | Member 3 + All | Render (API) + Vercel (Web), CORS, deployed end-to-end smoke test, demo rehearsal |
 
-## P0 Acceptance Checklist Snapshot
-- [x] Monorepo structure (`apps/web`, `apps/api`) and CI workflow operational
-- [x] `GET /api/v1/health` verified locally and in CI
-- [ ] Supabase Auth registration/login & backend bearer token validation
-- [ ] Profile & language preference persistence (`en`, `hi`, `mr`)
-- [ ] Curated subjects & topics loaded from API
-- [ ] Diagnostic MCQ assessment & deterministic backend scoring (answer keys hidden)
-- [ ] Topic-level skill gaps & mastery bands
-- [ ] Multilingual Gemini tutor with persisted history
-- [ ] Complete MINDTRACE workflow (Investigate → Diagnose → Challenge → Teach back → Verify → Map)
-- [ ] Dashboard with progress and next action
-- [ ] Deployed smoke test passing
+## Member 2 (AI) P0 Checklist
+- [ ] Verify `GEMINI_API_KEY` & `GEMINI_MODEL` quota/availability
+- [ ] `GeminiAdapter` with structured JSON output, timeout, and max 2 retries
+- [ ] Versioned prompt files under `apps/api/app/ai/prompts/tutor/` and `mindtrace/`
+- [ ] Multilingual Tutor (`en`, `hi`, `mr`) with topic/skill-gap context
+- [ ] MINDTRACE Diagnosis (structured JSON, grounded evidence, clarifying question when insufficient)
+- [ ] MINDTRACE Challenge (targeted counterexample/analogy/guided question/worked example)
+- [ ] MINDTRACE Teach-back evaluation (rubric scores 0..1, strengths, remaining confusion, `ready_for_transfer`)
+- [ ] MINDTRACE Transfer question generation (distinct scenario)
+- [ ] Pytest unit tests with mocked Gemini responses (timeout, quota, malformed output)
