@@ -12,6 +12,8 @@
   "dependencies": {
     "@supabase/supabase-js": "^2.47.0",
     "clsx": "^2.1.1",
+    "gsap": "^3.12.7",
+    "lenis": "^1.2.3",
     "lucide-react": "^0.468.0",
     "next": "^15.1.0",
     "react": "^19.0.0",
