@@ -7,9 +7,7 @@ import {
 } from "@/data/mockCurriculum";
 import { apiClient, getStoredToken, setStoredToken } from "@/lib/api/client";
 import {
-  MindtraceOutcome,
   MisconceptionRecord,
-  MisconceptionStatus,
   StudentProfile,
   Subject,
   SupportedLanguage,
@@ -21,16 +19,7 @@ interface AppStateContextValue {
   setProfile: React.Dispatch<React.SetStateAction<StudentProfile>>;
   setLanguage: (lang: SupportedLanguage) => void;
   subjects: Subject[];
-  updateTopicProficiency: (topicId: string, newScore: number) => void;
   starMapNodes: MisconceptionRecord[];
-  recordMindtraceOutcome: (
-    topicId: string,
-    topicName: string,
-    subjectName: string,
-    outcome: MindtraceOutcome,
-    code: string,
-    title: string
-  ) => void;
   tutorMessages: TutorMessage[];
   addTutorMessage: (msg: TutorMessage) => void;
   lastAssessmentScore: number | null;
@@ -154,78 +143,6 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const updateTopicProficiency = (topicId: string, newScore: number) => {
-    setSubjects((prev) =>
-      prev.map((subj) => ({
-        ...subj,
-        topics: subj.topics.map((t) =>
-          t.id === topicId ? { ...t, proficiency: Math.min(100, Math.max(0, newScore)) } : t
-        ),
-      }))
-    );
-  };
-
-  const recordMindtraceOutcome = (
-    topicId: string,
-    topicName: string,
-    subjectName: string,
-    outcome: MindtraceOutcome,
-    code: string,
-    title: string
-  ) => {
-    const statusMap: Record<MindtraceOutcome, MisconceptionStatus> = {
-      corrected: "corrected",
-      developing: "developing",
-      unresolved: "unresolved",
-    };
-
-    const masteryBoost = outcome === "corrected" ? 85 : outcome === "developing" ? 62 : 35;
-
-    updateTopicProficiency(topicId, masteryBoost);
-
-    setStarMapNodes((prev) => {
-      const existing = prev.find((n) => n.topicName === topicName || n.code === code);
-      if (existing) {
-        return prev.map((n) =>
-          n.id === existing.id
-            ? {
-                ...n,
-                status: statusMap[outcome],
-                mastery: masteryBoost,
-                lastAttempt: "Just now",
-                nextAction:
-                  outcome === "corrected"
-                    ? "Verified — review in 7 days"
-                    : outcome === "developing"
-                      ? "Practice transfer problem"
-                      : "Revisit challenge in AI Tutor",
-              }
-            : n
-        );
-      }
-      return [
-        ...prev,
-        {
-          id: `node-${Date.now()}`,
-          subjectName,
-          topicName,
-          code,
-          title,
-          description: `Session outcome: ${outcome}`,
-          status: statusMap[outcome],
-          confidence: 0.88,
-          lastAttempt: "Just now",
-          nextAction: outcome === "corrected" ? "Verified" : "Review in AI Tutor",
-          nodeType: "concept",
-          mastery: masteryBoost,
-          x: 62,
-          y: 28,
-          relations: [],
-        },
-      ];
-    });
-  };
-
   const addTutorMessage = (msg: TutorMessage) => {
     setTutorMessages((prev) => [...prev, msg]);
   };
@@ -261,9 +178,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         setProfile,
         setLanguage,
         subjects,
-        updateTopicProficiency,
         starMapNodes,
-        recordMindtraceOutcome,
         tutorMessages,
         addTutorMessage,
         lastAssessmentScore,
