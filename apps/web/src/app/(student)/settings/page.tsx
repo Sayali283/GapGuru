@@ -1,27 +1,61 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CheckCircle2, Globe2, RotateCcw, Save } from "lucide-react";
 import { useAppState } from "@/context/AppStateContext";
+import { apiClient, getStoredToken } from "@/lib/api/client";
 import { SupportedLanguage } from "@/types/gapguru";
 
 export default function SettingsPage() {
-  const { profile, setProfile, resetDemoState } = useAppState();
+  const { profile, setProfile, resetDemoState, backendOnline } = useAppState();
   const [name, setName] = useState(profile.name);
   const [educationLevel, setEducationLevel] = useState(profile.educationLevel);
   const [lang, setLang] = useState<SupportedLanguage>(profile.preferredLanguage);
+  const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const handleSave = (e: React.FormEvent) => {
+  useEffect(() => {
+    setName(profile.name);
+    setEducationLevel(profile.educationLevel);
+    setLang(profile.preferredLanguage);
+  }, [profile.name, profile.educationLevel, profile.preferredLanguage]);
+
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    setProfile((prev) => ({
-      ...prev,
-      name: name.trim() || prev.name,
-      educationLevel: educationLevel.trim() || prev.educationLevel,
-      preferredLanguage: lang,
-    }));
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2500);
+    setError(null);
+    const nextName = name.trim() || profile.name;
+    const nextEdu = educationLevel.trim() || profile.educationLevel;
+
+    setSaving(true);
+    try {
+      if (backendOnline && getStoredToken()) {
+        const updated = await apiClient.updateMe({
+          name: nextName,
+          education_level: nextEdu,
+          preferred_language: lang,
+        });
+        setProfile((prev) => ({
+          ...prev,
+          name: updated.name,
+          educationLevel: updated.education_level,
+          preferredLanguage: updated.preferred_language,
+        }));
+      } else {
+        setProfile((prev) => ({
+          ...prev,
+          name: nextName,
+          educationLevel: nextEdu,
+          preferredLanguage: lang,
+        }));
+      }
+      setSaved(true);
+      setTimeout(() => setSaved(false), 2500);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save profile.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -35,11 +69,14 @@ export default function SettingsPage() {
 
       <form onSubmit={handleSave} className="glass-panel space-y-5 rounded-xl p-6">
         <div>
-          <label className="mb-1.5 block font-mono text-xs text-slate-300">
+          <label htmlFor="settings-name" className="mb-1.5 block font-mono text-xs text-slate-300">
             Student Name
           </label>
           <input
+            id="settings-name"
+            name="name"
             type="text"
+            autoComplete="name"
             value={name}
             onChange={(e) => setName(e.target.value)}
             className="w-full rounded-xl border border-slate-700/80 bg-slate-950/80 px-4 py-2.5 text-sm text-slate-100 outline-none focus:border-cyan-400"
@@ -47,10 +84,12 @@ export default function SettingsPage() {
         </div>
 
         <div>
-          <label className="mb-1.5 block font-mono text-xs text-slate-300">
+          <label htmlFor="settings-education" className="mb-1.5 block font-mono text-xs text-slate-300">
             Education Level
           </label>
           <input
+            id="settings-education"
+            name="educationLevel"
             type="text"
             value={educationLevel}
             onChange={(e) => setEducationLevel(e.target.value)}
@@ -59,10 +98,10 @@ export default function SettingsPage() {
         </div>
 
         <div>
-          <label className="mb-2 flex items-center gap-2 font-mono text-xs text-slate-300">
+          <span className="mb-2 flex items-center gap-2 font-mono text-xs text-slate-300">
             <Globe2 className="h-3.5 w-3.5 text-cyan-400" />
-            AI Tutor & MINDTRACE Language
-          </label>
+            AI Tutor &amp; MINDTRACE Language
+          </span>
           <div className="grid grid-cols-3 gap-2">
             {[
               { id: "en", label: "English" },
@@ -85,6 +124,12 @@ export default function SettingsPage() {
           </div>
         </div>
 
+        {error && (
+          <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-200">
+            {error}
+          </div>
+        )}
+
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-800/80 pt-4">
           <button
             type="button"
@@ -97,7 +142,8 @@ export default function SettingsPage() {
 
           <button
             type="submit"
-            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-cyan-400 to-indigo-500 px-5 py-2.5 text-xs font-semibold text-slate-950"
+            disabled={saving}
+            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-cyan-400 to-indigo-500 px-5 py-2.5 text-xs font-semibold text-slate-950 disabled:opacity-50"
           >
             {saved ? (
               <>
@@ -105,7 +151,7 @@ export default function SettingsPage() {
               </>
             ) : (
               <>
-                <Save className="h-4 w-4" /> Save Profile
+                <Save className="h-4 w-4" /> {saving ? "Saving..." : "Save Profile"}
               </>
             )}
           </button>

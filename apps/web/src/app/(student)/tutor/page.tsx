@@ -225,6 +225,8 @@ export default function TutorPage() {
           </div>
 
           <select
+            id="tutor-subject-select"
+            name="subject"
             value={selectedSubjectId}
             onChange={(e) => {
               setSelectedSubjectId(e.target.value);
@@ -374,7 +376,11 @@ export default function TutorPage() {
             className="flex gap-2 border-t border-slate-800/80 pt-3"
           >
             <input
+              id="tutor-message-input"
+              name="message"
               type="text"
+              autoComplete="off"
+              aria-label="Ask AI Tutor"
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder={`Ask ${selectedSubject} question in ${LANGUAGE_LABELS[profile.preferredLanguage].name}...`}
