@@ -91,6 +91,7 @@ export interface MindtraceScenario {
 
 export interface MisconceptionRecord {
   id: string;
+  topicId?: string;
   subjectName: string;
   topicName: string;
   code: string;

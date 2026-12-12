@@ -538,7 +538,7 @@ export default function MindtraceStarMapPage() {
                 </p>
               </div>
               <Link
-                href={`/mindtrace?topic=${topicIdForNode(activeNode.id)}`}
+                href={`/mindtrace?topic=${activeNode.topicId ?? topicIdForNode(activeNode.id)}`}
                 className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-cyan-500/20 px-4 py-2 text-xs font-semibold text-cyan-200 hover:bg-cyan-500/30"
               >
                 <BrainCircuit className="h-4 w-4" />

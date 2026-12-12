@@ -1151,6 +1151,7 @@ def get_mindtrace_map(
         nodes.append(
             {
                 "id": r.id,
+                "topicId": r.topic_id,
                 "subjectName": subjects.get(r.subject_id, r.subject_id),
                 "topicName": topics.get(r.topic_id, r.topic_id),
                 "code": r.code,
