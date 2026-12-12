@@ -58,7 +58,7 @@ export default function TutorPage() {
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
-  const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
 
   const selectedSubject =
     subjects.find((s) => s.id === selectedSubjectId)?.name ?? subjects[0].name;
@@ -93,7 +93,11 @@ export default function TutorPage() {
   }, [loadSessions, selectedSubjectId, sessionId, setTutorMessages]);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    requestAnimationFrame(() => {
+      el.scrollTop = el.scrollHeight;
+    });
   }, [tutorMessages, sending]);
 
   const handleSelectSession = (s: PastSessionSummary) => {
@@ -298,7 +302,10 @@ export default function TutorPage() {
 
         {/* Active Chat Panel */}
         <div className="glass-panel flex h-[560px] flex-col rounded-xl p-4 sm:p-5">
-          <div className="tutor-scroll min-h-0 flex-1 space-y-4 overflow-y-auto pr-2">
+          <div
+            ref={scrollContainerRef}
+            className="tutor-scroll min-h-0 flex-1 space-y-4 overflow-y-auto pr-2"
+          >
             {tutorMessages.map((m) => (
               <div
                 key={m.id}
@@ -344,7 +351,6 @@ export default function TutorPage() {
                 {aiError}
               </div>
             )}
-            <div ref={messagesEndRef} />
           </div>
 
           <div className="my-3 flex flex-wrap gap-2">
