@@ -1,52 +1,41 @@
 # Repo Memory & Session Handoff — GapGuru
 
-> **Last Updated:** 2026-12-11  
+> **Last Updated:** 2026-12-12  
 > **User:** Rasika Babe (**Member 2 — AI Owner**)  
 > **Communication Rule:** Always address the user as **"Rasika Babe"** (from `agents_hackthon.md`).  
-> **GitHub Repository:** `https://github.com/Sayali283/GapGuru.git` (`main` branch)
+> **GitHub Repository:** `https://github.com/Sayali283/GapGuru.git` (`main` branch @ `89e8007`)
 
 ---
 
 ## 1. Project Context & Scope
 - **Product:** GapGuru — AI-powered personalised learning platform for college students (24-hour hackathon MVP, 3-person team).
 - **Flagship Feature:** **MINDTRACE** (`created -> awaiting_reasoning -> diagnosis_pending -> diagnosed -> challenge_presented -> awaiting_teachback -> teachback_evaluated -> transfer_pending -> completed`).
-- **Subjects:** Python Programming, DBMS, Statistics.
+- **Curated Subjects (9 Topics):** Python Programming, Database Management Systems (DBMS), Statistics.
 - **Languages:** English (`en`), Hindi (`hi`), Marathi (`mr`).
-- **Specs:**
+- **Specs & Decisions:**
   - Execution SRS: [docs/SRS_GapGuru_Final.md](../SRS_GapGuru_Final.md)
   - PRD: [docs/PRD_GapGuru_Final.md](../PRD_GapGuru_Final.md)
   - Agent Rules: [agents_hackthon.md](../../agents_hackthon.md)
+  - Auth ADR: [docs/decisions/001-custom-jwt-auth.md](../decisions/001-custom-jwt-auth.md) (custom PBKDF2 + HMAC JWT for hackathon MVP).
 
-## 2. Team Ownership
-- **Member 1 (Frontend):** `apps/web` (Next.js App Router, React, TypeScript, Tailwind CSS, shadcn/ui).
-- **Member 2 (Rasika Babe — AI Owner):** `apps/api/app/ai/` and agreed AI service files:
-  - `GeminiAdapter` (Google Gemini only, `GEMINI_MODEL`, `GEMINI_API_KEY`, explicit timeouts, max 2 retries, structured JSON output + Pydantic validation, recoverable error handling).
-  - Versioned prompts under `apps/api/app/ai/prompts/tutor/` and `apps/api/app/ai/prompts/mindtrace/`.
-  - Multilingual AI Tutor logic (`en`, `hi`, `mr`) with topic/skill-gap context.
-  - MINDTRACE AI stages: structured misconception diagnosis (with evidence or clarifying question), targeted challenge generation, teach-back rubric evaluation, and distinct transfer question generation (never scoring/state transitions—those stay deterministic in Member 3's backend).
-  - Pytest unit tests with mocked Gemini responses (timeout, quota exhaustion, malformed JSON).
-- **Member 3 (Backend & Integration Owner):** `apps/api` core, DB models, Alembic migrations, Supabase JWT auth, ownership checks, deterministic scoring, skill gaps, MINDTRACE state machine, seed script, CI/CD, and Render/Vercel deployment.
+## 2. What Was Completed & Merged to `main` (PRs #1–#11)
+- **PR #1 & #2:** Full Next.js 15 UI (`apps/web`) and FastAPI backend (`apps/api`, 11 SQLAlchemy models, Alembic `b9f4df04e27f`, `seed_demo_data.py`, 9-topic MINDTRACE, `GeminiAdapter`).
+- **PR #3:** Enforced `HttpOptions(timeout=...)` in [gemini_adapter.py](../../apps/api/app/ai/gemini_adapter.py), moved tutor prompts to [tutor_prompts.py](../../apps/api/app/ai/prompts/tutor/tutor_prompts.py) with skill-gap context, added `SlidingWindowRateLimiter` in [rate_limit.py](../../apps/api/app/core/rate_limit.py), added tutor history reload + [icon.svg](../../apps/web/src/app/icon.svg), added AI unit & MINDTRACE integration tests, and set up Vitest + RTL.
+- **PR #4:** Added shared [conftest.py](../../apps/api/tests/conftest.py) so Pytest initializes/seeds SQLite cleanly regardless of test order in CI.
+- **PR #5, #6, #7:** Enforced Devanagari (`hi`/`mr`) and direct-question answering (`tutor-v3`) in `tutor_prompts.py`, synced `session.language` in `router.py`, added **Past Conversations** sidebar, **New Chat** button, inline language pills, `renderFormattedText` bold formatting, visible `.tutor-scroll` scrollbar, and `scrollContainerRef` auto-scroll in [tutor/page.tsx](../../apps/web/src/app/(student)/tutor/page.tsx); formatted `Not Assessed` in [subjects/page.tsx](../../apps/web/src/app/(student)/subjects/page.tsx).
+- **PR #8:** Fixed [settings/page.tsx](../../apps/web/src/app/(student)/settings/page.tsx) to persist profile changes via `apiClient.updateMe`, added form `id`/`name`/`label` accessibility, and added ADR-001.
+- **PR #9, #10, #11:** Built 60fps 3D Canvas [CosmicSolarBackdrop.tsx](../../apps/web/src/components/mindtrace/CosmicSolarBackdrop.tsx) (glowing Sun, 7 tilted orbital rings, 320-particle asteroid belt, Sun-lit shaded planets + ringed ice-giant + moon, 300-particle spiral galaxy), added **MINDTRACE Neural Cartography** info strip in [map/page.tsx](../../apps/web/src/app/(student)/mindtrace/map/page.tsx), and exposed `topicId` on `GET /api/v1/mindtrace/map` nodes so node action links open the exact topic.
 
-## 3. Current Repository State
-- **Milestone 1 (Foundation)** was initialized and pushed to `main` (unblocking all 3 members).
-- **GitHub Actions CI:** Passing ✅ (both `Backend (FastAPI)` and `Frontend (Next.js)`).
-- **Backend (`apps/api`):**
-  - `.venv` created with Python 3.14.6 (`pip install -e ".[dev]"`).
-  - `GET /api/v1/health` implemented in `apps/api/app/api/v1/endpoints/health.py`.
-  - Standard SRS error envelope + `X-Request-ID` middleware in `apps/api/app/core/errors.py` and `apps/api/app/main.py`.
-  - Unit test `apps/api/tests/unit/test_health.py` passes (`pytest tests/unit -v` -> 1 passed).
-- **Frontend (`apps/web`):**
-  - `npm install` completed; `npm run lint`, `npm run typecheck`, and `npm run build` all pass (11 static pages).
+## 3. Verified Local & CI Status
+- **GitHub Actions CI:** Passing ✅ (`Backend (FastAPI)` and `Frontend (Next.js)`).
+- **Backend (`apps/api`):** `ruff check app tests` passes; `pytest -v` passes (**18 passed** from a fresh DB).
+- **Frontend (`apps/web`):** `npm test` (Vitest **2 passed**), `npm run typecheck`, `npm run lint`, and `npm run build` (**14/14 static pages**) all pass.
 
-## 4. Environment & Tooling Notes (Windows)
-- **Pytest / asyncio in Windows Sandbox:** `asyncio` on Windows creates an internal loopback socketpair that hangs inside the restricted sandbox; run `pytest` with `BypassSandbox: true`.
-- **Next.js build in Windows Sandbox:** `next build` can hit transient `EPERM: operation not permitted, mkdir ...`; re-running in the sandbox resolves it.
-- **ESLint:** `apps/web/eslint.config.mjs` must keep `.next/**`, `out/**`, `build/**`, and `next-env.d.ts` in `ignores`.
+## 4. Deployment & Handoff Notes
+- **Render (`https://gapguru.onrender.com`):** Live and responding with `200` on all endpoints (Deploy Hook triggered after `89e8007`).
+- **Vercel (`https://gapguru-y3gw.vercel.app`):** Deploy Hook (`ztuXBPtthQNEvS4MlVJK`) was triggered, **but** live browser verification showed Vercel was still serving an older frontend build (PR #5/#7/#8/#10/#11 UI changes not visible yet). Teammate **Sayali** owns `gapguru-y3gw` on Vercel and needs to check **Deployments** in her Vercel dashboard (ensure Production Branch = `main`, Root Directory = `apps/web`, and promote/redeploy `main` `89e8007`).
+- **Security:** Never commit Deploy Hook URLs or `.env` files to git.
 
-## 5. Immediate Next Step for Rasika Babe (Member 2 — New Session Tomorrow)
-Start on a feature branch (`feature/gemini-tutor` or `feature/gemini-adapter`):
-1. Verify Gemini API access, `GEMINI_API_KEY`, and `GEMINI_MODEL` quota in local `apps/api/.env` (never commit `.env`).
-2. Agree on Pydantic AI contract schemas (`TutorResponse`, `DiagnosisOutput`, `ChallengeOutput`, `TeachbackEvaluationOutput`) with Member 3.
-3. Build `apps/api/app/ai/gemini_adapter.py` with explicit timeout (`AI_REQUEST_TIMEOUT_SECONDS`), max 2 retries (`AI_MAX_RETRIES`), and Pydantic validation.
-4. Write versioned prompts under `apps/api/app/ai/prompts/tutor/` and `apps/api/app/ai/prompts/mindtrace/` supporting `en`, `hi`, and `mr`.
-5. Implement Tutor & MINDTRACE AI services + Pytest unit tests with mocked Gemini responses (timeout, quota, malformed JSON).
+## 5. Environment & Tooling Notes (Windows)
+- **Pytest / asyncio in Windows Sandbox:** Run `pytest` with `BypassSandbox: true`.
+- **Git network/lock commands on Windows:** Run `git fetch` / `git push` (and `git checkout -b` if `.git/refs/heads/*.lock` hits sandbox permissions) with `BypassSandbox: true`.

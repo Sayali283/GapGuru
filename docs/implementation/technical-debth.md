@@ -1,19 +1,20 @@
 # Technical Debt & Deferred Items — GapGuru
 
-> **Last Updated:** 2026-12-11
+> **Last Updated:** 2026-12-12 (`main` @ `89e8007`)
 
-## Active Technical Debt (To Resolve During Hackathon)
+## Resolved Technical Debt
+- **TD-01 / TD-02 / TD-03 / TD-08:** Alembic `env.py`, SQLAlchemy 11-table schema, `seed_demo_data.py`, PBKDF2+HMAC auth (`ADR-001`), and Render/Vercel env config implemented.
+- **TD-04:** Frontend UI, typed API client (`apps/web/src/lib/api/client.ts`), and student pages implemented.
+- **TD-06:** In-memory sliding-window rate limiter (`apps/api/app/core/rate_limit.py`) added to AI endpoints.
 
-| ID | Area | Description | Target Milestone | Priority |
+## Remaining Active Technical Debt
+| ID | Area | Description | Target | Priority |
 |---|---|---|---|---|
-| TD-01 | Database / Alembic | `alembic.ini` and `migrations/versions/` exist, but `migrations/env.py` and `script.py.mako` are not generated yet. | Milestone 2 | High |
-| TD-02 | Database / Session | `apps/api/app/db/session.py` and SQLAlchemy `Base` are not yet implemented. | Milestone 2 | High |
-| TD-03 | Auth / Security | Supabase JWT verification (`core/security.py`) and ownership dependencies are not yet implemented. | Milestone 2 | High |
-| TD-04 | Frontend UI | `apps/web` currently has minimal route placeholders only; `shadcn/ui`, Supabase client (`lib/supabase/`), and typed API client (`lib/api/`) are not yet set up. | Milestones 2–3 | High |
-| TD-05 | Frontend Testing | Vitest, React Testing Library, and Playwright are not yet installed/configured in `apps/web/package.json` or `.github/workflows/ci.yml`. | Milestone 7 | Medium |
-| TD-06 | Security / Rate Limiting | Payload size limits and rate limiting on AI endpoints (`/tutor/.../messages`, `/mindtrace/...`) are not yet configured. | Milestone 7 | Medium |
-| TD-07 | Docs Naming | `agents_hackthon.md` references root `SRS.md`, while the actual spec is `docs/SRS_GapGuru_Final.md`. Keep aligned or add a pointer if needed. | Low | Low |
-| TD-08 | Config / Secrets | `.env` files are not yet populated locally with Supabase and Gemini credentials (only `.env.example` committed). | Milestone 2 | High |
+| TD-05 | Frontend Testing | Vitest + RTL (`2 passed`) is configured; Playwright E2E critical-path automation is still pending (verified manually via browser smoke tests). | Post-Hackathon / Optional | Low |
+| TD-07 | Docs Naming | `agents_hackthon.md` references root `SRS.md`, while the actual spec is `docs/SRS_GapGuru_Final.md`. | Low | Low |
+| TD-09 | Auth Migration | Custom HMAC JWT (`ADR-001`) is used for hackathon MVP instead of Supabase Auth JWT verification (`core/security.py`). | Post-Hackathon | Medium |
+| TD-10 | Backend Structure | `apps/api/app/api/v1/router.py` (~1,170 lines) contains business/DB logic directly instead of thin routes + services/repositories. | Post-Hackathon | Medium |
+| TD-11 | Deployment Sync | `gapguru-y3gw.vercel.app` is still serving an older build despite Deploy Hook trigger; Sayali must check Vercel Deployments tab and promote `main` (`89e8007`). | Before Demo | **High** |
 
 ## Intentionally Deferred (Post-Hackathon per SRS Section 14)
 - PDF upload, text extraction, OCR, and document Q&A
