@@ -26,7 +26,7 @@ def test_tutor_prompt_supports_languages_and_skill_gaps(lang: str):
         user_message="Why does col = NULL fail?",
         skill_gaps=[{"topic_name": "SQL NULL Semantics", "proficiency": 35, "gap": 45}],
     )
-    assert "PROMPT_VERSION: tutor-v2" in prompt
+    assert "PROMPT_VERSION: tutor-v3" in prompt
     assert "SQL NULL Semantics: 35% proficiency (gap 45%)" in prompt
     assert "<student_message>\nWhy does col = NULL fail?\n</student_message>" in prompt
 

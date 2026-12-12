@@ -77,7 +77,7 @@ export default function SubjectsPage() {
                             }`}
                           >
                             {topic.proficiency === null
-                              ? "not_assessed"
+                              ? "Not Assessed"
                               : `${topic.proficiency}% · ${band}`}
                           </span>
                         </div>

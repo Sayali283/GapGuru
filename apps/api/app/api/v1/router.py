@@ -628,6 +628,8 @@ def send_tutor_message(
         raise HTTPException(status_code=404, detail="Tutor session not found")
 
     lang = payload.language or session.language or user.preferred_language
+    if payload.language and session.language != payload.language:
+        session.language = payload.language
     subj = db.query(Subject).filter(Subject.id == session.subject_id).first()
     topic = db.query(Topic).filter(Topic.id == session.topic_id).first() if session.topic_id else None
 
