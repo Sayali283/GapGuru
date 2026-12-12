@@ -15,6 +15,7 @@ import {
   RotateCcw,
   Sparkles,
 } from "lucide-react";
+import { CosmicSolarBackdrop } from "@/components/mindtrace/CosmicSolarBackdrop";
 import { useAppState } from "@/context/AppStateContext";
 import { MisconceptionRecord, MisconceptionStatus } from "@/types/gapguru";
 
@@ -44,22 +45,13 @@ const STATUS_BADGE: Record<
   },
 };
 
-// Deterministic 3D starfield & depth values so SSR & hydration match cleanly
-const STARFIELD = Array.from({ length: 75 }, (_, i) => ({
-  id: i,
-  x: ((i * 37 + 13) % 98) + 1,
-  y: ((i * 53 + 29) % 96) + 2,
-  size: i % 5 === 0 ? 2.5 : i % 2 === 0 ? 1.5 : 1,
-  opacity: 0.25 + ((i * 19) % 70) / 100,
-  z: ((i % 7) - 3) * 35,
-}));
-
 export default function MindtraceStarMapPage() {
   const { starMapNodes } = useAppState();
   const [floatingLabels, setFloatingLabels] = useState(true);
   const [hoverNames, setHoverNames] = useState(true);
   const [zoom, setZoom] = useState(1);
   const [orbitAngle, setOrbitAngle] = useState(0);
+  const [pointerTilt, setPointerTilt] = useState({ rx: 0, ry: 0 });
   const [autoSpin, setAutoSpin] = useState(false);
   const [selectedNode, setSelectedNode] = useState<MisconceptionRecord>(
     starMapNodes[0]
@@ -94,7 +86,7 @@ export default function MindtraceStarMapPage() {
     });
   };
 
-  // Gentle floating levitation on star nodes + orbital solar system spin
+  // Gentle floating levitation on star nodes
   useEffect(() => {
     const ctx = gsap.context(() => {
       gsap.to("[data-star-node]", {
@@ -104,13 +96,6 @@ export default function MindtraceStarMapPage() {
         yoyo: true,
         ease: "sine.inOut",
         stagger: 0.2,
-      });
-
-      gsap.to("[data-solar-ring]", {
-        rotationZ: 360,
-        duration: 42,
-        repeat: -1,
-        ease: "none",
       });
     }, viewportRef);
 
@@ -167,12 +152,14 @@ export default function MindtraceStarMapPage() {
     const ry = nx * 28; // Crystal-like responsive 3D horizontal tilt
     const rx = -ny * 24; // Crystal-like responsive 3D vertical tilt
     pointerTiltRef.current = { rx, ry };
+    setPointerTilt({ rx, ry });
 
     apply3DTransform(orbitAngleRef.current, rx, ry, zoom);
   };
 
   const handlePointerLeave = () => {
     pointerTiltRef.current = { rx: 0, ry: 0 };
+    setPointerTilt({ rx: 0, ry: 0 });
     apply3DTransform(orbitAngleRef.current, 0, 0, zoom);
   };
 
@@ -195,6 +182,7 @@ export default function MindtraceStarMapPage() {
     orbitAngleRef.current = 0;
     pointerTiltRef.current = { rx: 0, ry: 0 };
     setOrbitAngle(0);
+    setPointerTilt({ rx: 0, ry: 0 });
     setZoom(1);
     setAutoSpin(false);
     apply3DTransform(0, 0, 0, 1);
@@ -312,55 +300,19 @@ export default function MindtraceStarMapPage() {
             onWheel={handleWheelOrbit}
             className="perspective-1200 relative mt-3 h-[450px] cursor-grab overflow-hidden rounded-2xl border border-slate-800/80 bg-[#02050d] active:cursor-grabbing"
           >
-            {/* 3D Rotatable Universe Container */}
+            {/* 60fps 3D Canvas Solar System, Asteroid Belt & Spiral Galaxy */}
+            <CosmicSolarBackdrop
+              orbitAngle={orbitAngle}
+              tiltX={pointerTilt.rx}
+              tiltY={pointerTilt.ry}
+              zoom={zoom}
+            />
+
+            {/* 3D Rotatable Constellation Nodes Layer */}
             <div
               ref={world3DRef}
               className="preserve-3d relative h-full w-full"
             >
-              {/* Deep Space Starfield Particles */}
-              {STARFIELD.map((star) => (
-                <span
-                  key={star.id}
-                  className="pointer-events-none absolute rounded-full bg-white"
-                  style={{
-                    left: `${star.x}%`,
-                    top: `${star.y}%`,
-                    width: star.size,
-                    height: star.size,
-                    opacity: star.opacity,
-                    transform: `translateZ(${star.z}px)`,
-                  }}
-                />
-              ))}
-
-              {/* Distant Spiral Galaxy Accent (left side, matching reference image) */}
-              <div
-                className="pointer-events-none absolute left-[8%] top-[28%] h-14 w-20 rounded-full bg-gradient-to-r from-indigo-400/25 via-purple-300/35 to-cyan-300/15 blur-[2px]"
-                style={{
-                  transform: "translateZ(-90px) rotateZ(-22deg) rotateX(55deg)",
-                }}
-              />
-
-              {/* Tilted 3D Solar System Orbital Rings (right side, matching reference image) */}
-              <div
-                className="pointer-events-none absolute right-[10%] top-[36%] h-52 w-52 preserve-3d"
-                style={{
-                  transform: "translateZ(-40px) rotateX(68deg) rotateY(-12deg)",
-                }}
-              >
-                <div
-                  data-solar-ring
-                  className="relative h-full w-full rounded-full border border-amber-200/20"
-                >
-                  <span className="absolute -top-1 left-1/2 h-2.5 w-2.5 rounded-full bg-cyan-300 shadow-[0_0_10px_#22d3ee]" />
-                  <div className="absolute inset-6 rounded-full border border-dashed border-slate-400/20">
-                    <span className="absolute bottom-1 left-4 h-2 w-2 rounded-full bg-amber-400 shadow-[0_0_8px_#fbbf24]" />
-                  </div>
-                  <div className="absolute inset-12 rounded-full border border-amber-300/25">
-                    <span className="absolute left-1/2 top-1/2 h-6 w-6 -translate-x-1/2 -translate-y-1/2 rounded-full bg-amber-100 shadow-[0_0_24px_#fde68a]" />
-                  </div>
-                </div>
-              </div>
 
               {/* SVG Connection Lines */}
               <svg
