@@ -11,6 +11,7 @@ from app.ai.prompts.mindtrace_prompts import (
 )
 from app.ai.prompts.tutor.tutor_prompts import build_tutor_prompt
 from app.core.errors import AppError
+from app.core.rate_limit import check_ai_rate_limit
 from app.core.security import (
     create_access_token,
     get_current_user,
@@ -615,6 +616,7 @@ def send_tutor_message(
     session_id: str,
     payload: TutorMessageCreateRequest,
     user: Profile = Depends(get_current_user),
+    _rate_limit: None = Depends(check_ai_rate_limit),
     db: Session = Depends(get_db),
 ):
     session = (
@@ -788,6 +790,7 @@ def submit_mindtrace_reasoning(
     session_id: str,
     payload: ReasoningRequest,
     user: Profile = Depends(get_current_user),
+    _rate_limit: None = Depends(check_ai_rate_limit),
     db: Session = Depends(get_db),
 ):
     session = (
@@ -903,6 +906,7 @@ def submit_mindtrace_reasoning(
 def get_mindtrace_challenge(
     session_id: str,
     user: Profile = Depends(get_current_user),
+    _rate_limit: None = Depends(check_ai_rate_limit),
     db: Session = Depends(get_db),
 ):
     session = (
@@ -950,6 +954,7 @@ def submit_mindtrace_teachback(
     session_id: str,
     payload: TeachbackRequest,
     user: Profile = Depends(get_current_user),
+    _rate_limit: None = Depends(check_ai_rate_limit),
     db: Session = Depends(get_db),
 ):
     session = (

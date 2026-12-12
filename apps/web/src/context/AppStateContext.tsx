@@ -21,6 +21,7 @@ interface AppStateContextValue {
   subjects: Subject[];
   starMapNodes: MisconceptionRecord[];
   tutorMessages: TutorMessage[];
+  setTutorMessages: React.Dispatch<React.SetStateAction<TutorMessage[]>>;
   addTutorMessage: (msg: TutorMessage) => void;
   lastAssessmentScore: number | null;
   setLastAssessmentScore: (score: number) => void;
@@ -180,6 +181,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         subjects,
         starMapNodes,
         tutorMessages,
+        setTutorMessages,
         addTutorMessage,
         lastAssessmentScore,
         setLastAssessmentScore,
