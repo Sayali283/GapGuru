@@ -1,7 +1,9 @@
 import json
 import time
-from typing import Type, TypeVar
+from typing import TypeVar
+
 from pydantic import BaseModel
+
 from app.core.config import settings
 
 T = TypeVar("T", bound=BaseModel)
@@ -32,7 +34,7 @@ class GeminiAdapter:
         from google import genai
         return genai.Client(api_key=self.api_key)
 
-    def generate_structured(self, prompt: str, schema: Type[T]) -> T:
+    def generate_structured(self, prompt: str, schema: type[T]) -> T:
         client = self._get_client()
         last_err: Exception | None = None
 

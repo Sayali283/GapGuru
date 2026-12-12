@@ -1,5 +1,8 @@
+from datetime import UTC, datetime
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
+
 from app.ai.gemini_adapter import AIProviderError, GeminiAdapter
 from app.ai.prompts.mindtrace_prompts import (
     build_challenge_prompt,
@@ -7,6 +10,7 @@ from app.ai.prompts.mindtrace_prompts import (
     build_teachback_prompt,
     build_tutor_prompt,
 )
+from app.core.errors import AppError
 from app.core.security import (
     create_access_token,
     get_current_user,
@@ -14,7 +18,7 @@ from app.core.security import (
     verify_password,
 )
 from app.db.database import get_db
-from app.db.seed import ASSESSMENT_BANK, seed_student_defaults
+from app.db.seed import ASSESSMENT_BANK
 from app.models.models import (
     Assessment,
     AssessmentAttempt,
@@ -44,7 +48,7 @@ from app.schemas.gapguru import (
     TutorMessageCreateRequest,
     TutorSessionCreateRequest,
 )
-from app.services.mindtrace_engine import compute_mindtrace_outcome
+from app.services.mindtrace_engine import compute_mindtrace_outcome, validate_transition
 
 router = APIRouter(prefix="/api/v1")
 gemini = GeminiAdapter()
@@ -214,6 +218,27 @@ MINDTRACE_BANK = {
     },
 }
 
+DEFAULT_NODE_COORDS = {
+    "topic-st-corr": (48, 26),
+    "topic-py-mutable": (28, 44),
+    "topic-py-refs": (24, 70),
+    "topic-db-null": (50, 74),
+    "topic-db-norm": (72, 66),
+    "topic-st-pval": (56, 46),
+    "topic-st-bayes": (76, 34),
+    "topic-py-gen": (18, 28),
+    "topic-db-acid": (78, 52),
+}
+
+
+def _raise_ai_error(exc: AIProviderError) -> None:
+    status_code = (
+        status.HTTP_429_TOO_MANY_REQUESTS
+        if exc.code == "AI_QUOTA_EXHAUSTED"
+        else status.HTTP_503_SERVICE_UNAVAILABLE
+    )
+    raise AppError(code=exc.code, message=exc.message, status_code=status_code)
+
 
 @router.get("/health")
 def health_check():
@@ -223,13 +248,15 @@ def health_check():
 # --- Auth & Profile ---
 @router.post("/auth/register")
 def register(payload: RegisterRequest, db: Session = Depends(get_db)):
-    existing = db.query(Profile).filter(Profile.email == payload.email).first()
+    email = payload.email.strip().lower()
+    existing = db.query(Profile).filter(Profile.email == email).first()
     if existing:
         raise HTTPException(status_code=400, detail="Email already registered")
+    # New accounts start completely clean (no pre-seeded misconceptions or scores)
     user = Profile(
-        email=payload.email,
+        email=email,
         password_hash=hash_password(payload.password),
-        name=payload.name,
+        name=payload.name.strip(),
         education_level=payload.education_level,
         preferred_language=payload.preferred_language,
     )
@@ -251,7 +278,8 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
 
 @router.post("/auth/login")
 def login(payload: LoginRequest, db: Session = Depends(get_db)):
-    user = db.query(Profile).filter(Profile.email == payload.email).first()
+    email = payload.email.strip().lower()
+    user = db.query(Profile).filter(Profile.email == email).first()
     if not user or not verify_password(payload.password, user.password_hash):
         raise HTTPException(status_code=401, detail="Invalid email or password")
     token = create_access_token(user.id, user.email)
@@ -311,7 +339,7 @@ def update_me(
 # --- Subjects & Skills ---
 @router.get("/subjects")
 def list_subjects(user: Profile = Depends(get_current_user), db: Session = Depends(get_db)):
-    subjects = db.query(Subject).filter(Subject.active == True).all()  # noqa: E712
+    subjects = db.query(Subject).filter(Subject.active == True).all()
     masteries = {
         m.topic_id: m for m in db.query(TopicMastery).filter(TopicMastery.student_id == user.id).all()
     }
@@ -343,6 +371,35 @@ def list_subjects(user: Profile = Depends(get_current_user), db: Session = Depen
     return {"subjects": result}
 
 
+@router.get("/subjects/{subject_id}/topics")
+def list_subject_topics(
+    subject_id: str,
+    user: Profile = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    topics = db.query(Topic).filter(Topic.subject_id == subject_id).all()
+    if not topics:
+        raise HTTPException(status_code=404, detail="Subject not found or has no topics")
+    masteries = {
+        m.topic_id: m for m in db.query(TopicMastery).filter(TopicMastery.student_id == user.id).all()
+    }
+    return {
+        "topics": [
+            {
+                "id": t.id,
+                "subjectId": t.subject_id,
+                "name": t.name,
+                "slug": t.slug,
+                "description": t.description,
+                "difficulty": t.difficulty,
+                "proficiency": masteries[t.id].proficiency if t.id in masteries else None,
+                "targetProficiency": masteries[t.id].target if t.id in masteries else 80,
+            }
+            for t in topics
+        ]
+    }
+
+
 @router.get("/skills/gaps")
 def get_skill_gaps(user: Profile = Depends(get_current_user), db: Session = Depends(get_db)):
     rows = db.query(TopicMastery).filter(TopicMastery.student_id == user.id).all()
@@ -358,6 +415,30 @@ def get_skill_gaps(user: Profile = Depends(get_current_user), db: Session = Depe
                 }
             )
     return {"gaps": sorted(gaps, key=lambda x: x["gap"], reverse=True)}
+
+
+@router.get("/skills/insights")
+def get_skills_insights(user: Profile = Depends(get_current_user), db: Session = Depends(get_db)):
+    topics = db.query(Topic).all()
+    masteries = {
+        m.topic_id: m for m in db.query(TopicMastery).filter(TopicMastery.student_id == user.id).all()
+    }
+    insights = []
+    for t in topics:
+        tm = masteries.get(t.id)
+        prof = tm.proficiency if tm else None
+        target = tm.target if tm else 80
+        insights.append(
+            {
+                "topic_id": t.id,
+                "topic_name": t.name,
+                "proficiency": prof,
+                "target": target,
+                "gap": max(0, target - prof) if prof is not None else None,
+                "status": "not_assessed" if prof is None else ("mastered" if prof >= target else "needs_work"),
+            }
+        )
+    return {"insights": insights}
 
 
 # --- Diagnostic Assessments (answer keys kept private on backend) ---
@@ -380,6 +461,32 @@ def generate_assessment(
     db.add(assessment)
     db.commit()
     db.refresh(assessment)
+    safe_questions = [
+        {
+            "id": q["id"],
+            "topicId": q["topic_id"],
+            "topicName": q["topic_name"],
+            "prompt": q["prompt"],
+            "options": q["options"],
+        }
+        for q in assessment.questions
+    ]
+    return {"assessment_id": assessment.id, "title": assessment.title, "questions": safe_questions}
+
+
+@router.get("/assessments/{assessment_id}")
+def get_assessment(
+    assessment_id: str,
+    user: Profile = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    assessment = (
+        db.query(Assessment)
+        .filter(Assessment.id == assessment_id, Assessment.student_id == user.id)
+        .first()
+    )
+    if not assessment:
+        raise HTTPException(status_code=404, detail="Assessment not found")
     safe_questions = [
         {
             "id": q["id"],
@@ -455,6 +562,9 @@ def create_tutor_session(
     user: Profile = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    subj = db.query(Subject).filter(Subject.id == payload.subject_id).first()
+    if not subj:
+        raise HTTPException(status_code=404, detail="Subject not found")
     session = TutorSession(
         student_id=user.id,
         subject_id=payload.subject_id,
@@ -515,32 +625,45 @@ def send_tutor_message(
     if not session:
         raise HTTPException(status_code=404, detail="Tutor session not found")
 
-    lang = payload.language or session.language
+    lang = payload.language or session.language or user.preferred_language
     subj = db.query(Subject).filter(Subject.id == session.subject_id).first()
     topic = db.query(Topic).filter(Topic.id == session.topic_id).first() if session.topic_id else None
+
     history_rows = (
         db.query(TutorMessage)
         .filter(TutorMessage.session_id == session.id)
         .order_by(TutorMessage.created_at.asc())
         .all()
     )
+    history = [{"role": m.role, "message": m.message} for m in history_rows]
 
     prompt = build_tutor_prompt(
-        subj.name if subj else session.subject_id,
-        topic.name if topic else None,
-        lang,
-        [{"role": h.role, "message": h.message} for h in history_rows],
-        payload.message,
+        subject_name=subj.name if subj else session.subject_id,
+        topic_name=topic.name if topic else None,
+        language=lang,
+        history=history,
+        user_message=payload.message,
     )
 
     try:
         reply_text = gemini.generate_text(prompt)
     except AIProviderError as exc:
-        raise HTTPException(status_code=503, detail={"code": exc.code, "message": exc.message}) from exc
+        _raise_ai_error(exc)
 
-    user_msg = TutorMessage(session_id=session.id, role="user", message=payload.message, language=lang)
-    ai_msg = TutorMessage(session_id=session.id, role="assistant", message=reply_text, language=lang)
-    db.add_all([user_msg, ai_msg])
+    user_msg = TutorMessage(
+        session_id=session.id,
+        role="user",
+        message=payload.message,
+        language=lang,
+    )
+    ai_msg = TutorMessage(
+        session_id=session.id,
+        role="assistant",
+        message=reply_text,
+        language=lang,
+    )
+    db.add(user_msg)
+    db.add(ai_msg)
     db.commit()
     db.refresh(ai_msg)
 
@@ -549,53 +672,98 @@ def send_tutor_message(
             "id": ai_msg.id,
             "role": "assistant",
             "content": ai_msg.message,
-            "language": lang,
+            "language": ai_msg.language,
             "timestamp": ai_msg.created_at.strftime("%H:%M"),
         }
     }
 
 
-# --- MINDTRACE Complete Workflow ---
+# --- MINDTRACE 6-Stage Engine & 3D Star Map ---
 @router.post("/mindtrace/sessions")
-def start_mindtrace(
+def start_mindtrace_session(
     payload: MindtraceStartRequest,
     user: Profile = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     topic = db.query(Topic).filter(Topic.id == payload.topic_id).first()
-    if not topic:
-        raise HTTPException(status_code=404, detail="Topic not found")
+    bank_item = MINDTRACE_BANK.get(payload.topic_id)
+    if not topic or not bank_item:
+        raise HTTPException(status_code=404, detail="Topic not found in MINDTRACE catalogue")
 
-    bank_item = MINDTRACE_BANK.get(payload.topic_id) or MINDTRACE_BANK["topic-st-corr"]
+    initial_q = {
+        "prompt": bank_item["initial_question"],
+        "options": bank_item["initial_options"],
+    }
+    transfer_q = {
+        "prompt": bank_item["transfer_question"],
+        "options": bank_item["transfer_options"],
+        "correct_index": bank_item["correct_transfer_index"],
+        "explanation": bank_item["transfer_explanation"],
+    }
+
     session = MindtraceSession(
         student_id=user.id,
         subject_id=topic.subject_id,
         topic_id=topic.id,
         state="awaiting_reasoning",
         language=payload.language,
-        initial_question={
-            "prompt": bank_item["initial_question"],
-            "options": bank_item["initial_options"],
-        },
-        transfer_question={
-            "prompt": bank_item["transfer_question"],
-            "options": bank_item["transfer_options"],
-            "correct_index": bank_item["correct_transfer_index"],
-            "explanation": bank_item["transfer_explanation"],
-        },
+        initial_question=initial_q,
+        transfer_question=transfer_q,
     )
     db.add(session)
     db.commit()
     db.refresh(session)
+
     return {
         "session_id": session.id,
         "state": session.state,
+        "initial_question": initial_q,
+    }
+
+
+@router.get("/mindtrace/sessions/{session_id}")
+def get_mindtrace_session(
+    session_id: str,
+    user: Profile = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    session = (
+        db.query(MindtraceSession)
+        .filter(MindtraceSession.id == session_id, MindtraceSession.student_id == user.id)
+        .first()
+    )
+    if not session:
+        raise HTTPException(status_code=404, detail="MINDTRACE session not found")
+
+    # Strip private correct_index from transfer_question before completion
+    safe_transfer = None
+    if session.transfer_question:
+        safe_transfer = {
+            "prompt": session.transfer_question["prompt"],
+            "options": session.transfer_question["options"],
+        }
+
+    return {
+        "session_id": session.id,
+        "subject_id": session.subject_id,
+        "topic_id": session.topic_id,
+        "state": session.state,
+        "outcome": session.outcome,
+        "language": session.language,
         "initial_question": session.initial_question,
+        "selected_option_index": session.selected_option_index,
+        "student_reasoning": session.student_reasoning,
+        "diagnosis": session.diagnosis,
+        "challenge": session.challenge,
+        "teachback_text": session.teachback_text,
+        "evaluation": session.evaluation,
+        "transfer_question": safe_transfer,
+        "transfer_correct": session.transfer_correct,
     }
 
 
 @router.post("/mindtrace/sessions/{session_id}/reasoning")
-def submit_reasoning(
+def submit_mindtrace_reasoning(
     session_id: str,
     payload: ReasoningRequest,
     user: Profile = Depends(get_current_user),
@@ -609,34 +777,109 @@ def submit_reasoning(
     if not session:
         raise HTTPException(status_code=404, detail="MINDTRACE session not found")
 
-    topic = db.query(Topic).filter(Topic.id == session.topic_id).first()
+    # Idempotency guard if already diagnosed
+    if session.state == "diagnosed" and session.diagnosis:
+        return {"state": session.state, "diagnosis": session.diagnosis}
+
+    try:
+        validate_transition(session.state, "diagnosis_pending")
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
     subj = db.query(Subject).filter(Subject.id == session.subject_id).first()
-    selected_opt = session.initial_question["options"][payload.selected_option_index]
+    topic = db.query(Topic).filter(Topic.id == session.topic_id).first()
+    options = session.initial_question.get("options", [])
+    selected_option_text = (
+        options[payload.selected_option_index]
+        if 0 <= payload.selected_option_index < len(options)
+        else ""
+    )
 
     prompt = build_diagnosis_prompt(
-        subj.name if subj else "",
-        topic.name if topic else "",
-        session.initial_question["prompt"],
-        selected_opt,
-        payload.reasoning,
-        payload.language,
+        subject_name=subj.name if subj else session.subject_id,
+        topic_name=topic.name if topic else session.topic_id,
+        question=session.initial_question.get("prompt", ""),
+        selected_option=selected_option_text,
+        reasoning=payload.reasoning,
+        language=payload.language,
     )
+
     try:
-        diagnosis = gemini.generate_structured(prompt, DiagnosisOutput)
+        diagnosis_obj = gemini.generate_structured(prompt, DiagnosisOutput)
     except AIProviderError as exc:
-        raise HTTPException(status_code=503, detail={"code": exc.code, "message": exc.message}) from exc
+        _raise_ai_error(exc)
+
+    validate_transition("diagnosis_pending", "diagnosed")
+    diagnosis_dict = diagnosis_obj.model_dump()
 
     session.selected_option_index = payload.selected_option_index
     session.student_reasoning = payload.reasoning
     session.language = payload.language
-    session.diagnosis = diagnosis.model_dump()
+    session.diagnosis = diagnosis_dict
     session.state = "diagnosed"
+
+    # Upsert Misconception record if likely_misconception detected
+    if diagnosis_obj.diagnosis_status == "likely_misconception":
+        misc = (
+            db.query(Misconception)
+            .filter(
+                Misconception.student_id == user.id,
+                Misconception.topic_id == session.topic_id,
+            )
+            .first()
+        )
+        px, py = DEFAULT_NODE_COORDS.get(session.topic_id, (50, 50))
+        if not misc:
+            misc = Misconception(
+                student_id=user.id,
+                subject_id=session.subject_id,
+                topic_id=session.topic_id,
+                code=diagnosis_obj.misconception_code,
+                title=diagnosis_obj.misconception_title,
+                description=diagnosis_obj.conceptual_explanation,
+                status="detected",
+                confidence=diagnosis_obj.confidence,
+                node_type="concept",
+                pos_x=px,
+                pos_y=py,
+            )
+            db.add(misc)
+            db.flush()
+        else:
+            misc.code = diagnosis_obj.misconception_code
+            misc.title = diagnosis_obj.misconception_title
+            misc.description = diagnosis_obj.conceptual_explanation
+            misc.confidence = diagnosis_obj.confidence
+            if misc.status == "corrected":
+                misc.status = "detected"
+
+        existing_event = (
+            db.query(MisconceptionEvent)
+            .filter(
+                MisconceptionEvent.session_id == session.id,
+                MisconceptionEvent.event_type == "diagnosed",
+            )
+            .first()
+        )
+        if not existing_event:
+            db.add(
+                MisconceptionEvent(
+                    misconception_id=misc.id,
+                    session_id=session.id,
+                    event_type="diagnosed",
+                    evidence={
+                        "reasoning": payload.reasoning,
+                        "evidence": diagnosis_obj.evidence_from_response,
+                    },
+                )
+            )
+
     db.commit()
-    return {"state": session.state, "diagnosis": session.diagnosis}
+    return {"state": session.state, "diagnosis": diagnosis_dict}
 
 
 @router.post("/mindtrace/sessions/{session_id}/challenge")
-def get_challenge(
+def get_mindtrace_challenge(
     session_id: str,
     user: Profile = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -648,30 +891,41 @@ def get_challenge(
     )
     if not session:
         raise HTTPException(status_code=404, detail="MINDTRACE session not found")
-    if session.challenge:
+
+    if session.state in {"challenge_presented", "awaiting_teachback"} and session.challenge:
         return {"state": session.state, "challenge": session.challenge}
 
-    topic = db.query(Topic).filter(Topic.id == session.topic_id).first()
-    subj = db.query(Subject).filter(Subject.id == session.subject_id).first()
-    prompt = build_challenge_prompt(
-        subj.name if subj else "",
-        topic.name if topic else "",
-        session.diagnosis or {},
-        session.language,
-    )
     try:
-        challenge = gemini.generate_structured(prompt, ChallengeOutput)
-    except AIProviderError as exc:
-        raise HTTPException(status_code=503, detail={"code": exc.code, "message": exc.message}) from exc
+        validate_transition(session.state, "challenge_presented")
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
-    session.challenge = challenge.model_dump()
+    subj = db.query(Subject).filter(Subject.id == session.subject_id).first()
+    topic = db.query(Topic).filter(Topic.id == session.topic_id).first()
+
+    prompt = build_challenge_prompt(
+        subject_name=subj.name if subj else session.subject_id,
+        topic_name=topic.name if topic else session.topic_id,
+        diagnosis_json=session.diagnosis or {},
+        language=session.language,
+    )
+
+    try:
+        challenge_obj = gemini.generate_structured(prompt, ChallengeOutput)
+    except AIProviderError as exc:
+        _raise_ai_error(exc)
+
+    validate_transition("challenge_presented", "awaiting_teachback")
+    challenge_dict = challenge_obj.model_dump()
+    session.challenge = challenge_dict
     session.state = "awaiting_teachback"
     db.commit()
-    return {"state": session.state, "challenge": session.challenge}
+
+    return {"state": session.state, "challenge": challenge_dict}
 
 
 @router.post("/mindtrace/sessions/{session_id}/teachback")
-def submit_teachback(
+def submit_mindtrace_teachback(
     session_id: str,
     payload: TeachbackRequest,
     user: Profile = Depends(get_current_user),
@@ -685,32 +939,57 @@ def submit_teachback(
     if not session:
         raise HTTPException(status_code=404, detail="MINDTRACE session not found")
 
+    if session.state in {"teachback_evaluated", "transfer_pending"} and session.evaluation:
+        safe_transfer = {
+            "prompt": session.transfer_question["prompt"],
+            "options": session.transfer_question["options"],
+        }
+        return {
+            "state": session.state,
+            "evaluation": session.evaluation,
+            "transfer_question": safe_transfer,
+        }
+
+    try:
+        validate_transition(session.state, "teachback_evaluated")
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
     topic = db.query(Topic).filter(Topic.id == session.topic_id).first()
     prompt = build_teachback_prompt(
-        topic.name if topic else "",
-        session.challenge or {},
-        payload.explanation,
-        payload.language,
+        topic_name=topic.name if topic else session.topic_id,
+        challenge_json=session.challenge or {},
+        explanation=payload.explanation,
+        language=payload.language,
     )
+
     try:
-        evaluation = gemini.generate_structured(prompt, TeachbackEvaluation)
+        eval_obj = gemini.generate_structured(prompt, TeachbackEvaluation)
     except AIProviderError as exc:
-        raise HTTPException(status_code=503, detail={"code": exc.code, "message": exc.message}) from exc
+        _raise_ai_error(exc)
+
+    validate_transition("teachback_evaluated", "transfer_pending")
+    eval_dict = eval_obj.model_dump()
 
     session.teachback_text = payload.explanation
-    session.evaluation = evaluation.model_dump()
+    session.evaluation = eval_dict
     session.state = "transfer_pending"
     db.commit()
 
+    # Never send correct_index before transfer submission
     safe_transfer = {
         "prompt": session.transfer_question["prompt"],
         "options": session.transfer_question["options"],
     }
-    return {"state": session.state, "evaluation": session.evaluation, "transfer_question": safe_transfer}
+    return {
+        "state": session.state,
+        "evaluation": eval_dict,
+        "transfer_question": safe_transfer,
+    }
 
 
 @router.post("/mindtrace/sessions/{session_id}/transfer")
-def submit_transfer(
+def submit_mindtrace_transfer(
     session_id: str,
     payload: TransferRequest,
     user: Profile = Depends(get_current_user),
@@ -724,106 +1003,143 @@ def submit_transfer(
     if not session:
         raise HTTPException(status_code=404, detail="MINDTRACE session not found")
 
-    if session.state == "completed" and session.outcome:
+    if session.state == "completed" and session.outcome is not None:
         return {
             "state": session.state,
-            "transfer_correct": session.transfer_correct,
+            "transfer_correct": bool(session.transfer_correct),
             "outcome": session.outcome,
             "explanation": session.transfer_question.get("explanation", ""),
         }
 
-    is_correct = payload.selected_option_index == session.transfer_question["correct_index"]
-    eval_level = (session.evaluation or {}).get("evaluation", "partial")
-    outcome = compute_mindtrace_outcome(eval_level, is_correct)
+    try:
+        validate_transition(session.state, "completed")
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+    tq = session.transfer_question or {}
+    correct_idx = tq.get("correct_index", -1)
+    transfer_correct = payload.selected_option_index == correct_idx
+    teachback_level = (session.evaluation or {}).get("evaluation", "insufficient")
+    outcome = compute_mindtrace_outcome(teachback_level, transfer_correct)
 
     session.transfer_answer_index = payload.selected_option_index
-    session.transfer_correct = is_correct
+    session.transfer_correct = transfer_correct
     session.outcome = outcome
     session.state = "completed"
 
-    # Update TopicMastery & Misconception Map
-    mastery_boost = 85 if outcome == "corrected" else 62 if outcome == "developing" else 35
+    # Update Misconception status + TopicMastery deterministically
+    misc = (
+        db.query(Misconception)
+        .filter(
+            Misconception.student_id == user.id,
+            Misconception.topic_id == session.topic_id,
+        )
+        .first()
+    )
+    if misc:
+        misc.status = outcome
+        existing_event = (
+            db.query(MisconceptionEvent)
+            .filter(
+                MisconceptionEvent.session_id == session.id,
+                MisconceptionEvent.event_type == "completed",
+            )
+            .first()
+        )
+        if not existing_event:
+            db.add(
+                MisconceptionEvent(
+                    misconception_id=misc.id,
+                    session_id=session.id,
+                    event_type="completed",
+                    evidence={
+                        "outcome": outcome,
+                        "transfer_correct": transfer_correct,
+                        "teachback_evaluation": teachback_level,
+                    },
+                )
+            )
+
     tm = (
         db.query(TopicMastery)
         .filter(TopicMastery.student_id == user.id, TopicMastery.topic_id == session.topic_id)
         .first()
     )
-    if tm:
-        tm.proficiency = mastery_boost
-    else:
-        db.add(TopicMastery(student_id=user.id, topic_id=session.topic_id, proficiency=mastery_boost, target=80))
+    if outcome == "corrected":
+        if tm:
+            tm.proficiency = max(tm.proficiency or 0, 85)
+        else:
+            db.add(TopicMastery(student_id=user.id, topic_id=session.topic_id, proficiency=85, target=80))
+    elif outcome == "developing":
+        if tm:
+            tm.proficiency = max(tm.proficiency or 0, 62)
+        else:
+            db.add(TopicMastery(student_id=user.id, topic_id=session.topic_id, proficiency=62, target=80))
 
-    diag = session.diagnosis or {}
-    code = diag.get("misconception_code", "CONCEPT_GAP")
-    misc = (
-        db.query(Misconception)
-        .filter(Misconception.student_id == user.id, Misconception.topic_id == session.topic_id)
-        .first()
-    )
-    if misc:
-        misc.status = outcome
-        misc.confidence = diag.get("confidence", misc.confidence)
-    else:
-        misc = Misconception(
-            student_id=user.id,
-            subject_id=session.subject_id,
-            topic_id=session.topic_id,
-            code=code,
-            title=diag.get("misconception_title", "Conceptual Gap"),
-            description=diag.get("conceptual_explanation", ""),
-            status=outcome,
-            confidence=diag.get("confidence", 0.8),
-        )
-        db.add(misc)
-        db.flush()
-
-    db.add(
-        MisconceptionEvent(
-            misconception_id=misc.id,
-            session_id=session.id,
-            event_type="completed",
-            evidence={"outcome": outcome, "transfer_correct": is_correct},
-        )
-    )
     db.commit()
 
     return {
         "state": session.state,
-        "transfer_correct": is_correct,
+        "transfer_correct": transfer_correct,
         "outcome": outcome,
-        "explanation": session.transfer_question.get("explanation", ""),
+        "explanation": tq.get("explanation", ""),
     }
 
 
 @router.get("/mindtrace/map")
-def get_mindtrace_map(user: Profile = Depends(get_current_user), db: Session = Depends(get_db)):
-    nodes = db.query(Misconception).filter(Misconception.student_id == user.id).all()
-    masteries = {
-        m.topic_id: m.proficiency for m in db.query(TopicMastery).filter(TopicMastery.student_id == user.id).all()
-    }
+def get_mindtrace_map(
+    user: Profile = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    rows = (
+        db.query(Misconception)
+        .filter(Misconception.student_id == user.id)
+        .order_by(Misconception.updated_at.desc())
+        .all()
+    )
     subjects = {s.id: s.name for s in db.query(Subject).all()}
     topics = {t.id: t.name for t in db.query(Topic).all()}
-
-    return {
-        "nodes": [
-            {
-                "id": n.id,
-                "subjectName": subjects.get(n.subject_id, n.subject_id),
-                "topicName": topics.get(n.topic_id, n.topic_id),
-                "topicId": n.topic_id,
-                "code": n.code,
-                "title": n.title,
-                "description": n.description,
-                "status": n.status,
-                "confidence": n.confidence,
-                "lastAttempt": n.updated_at.strftime("%Y-%m-%d %H:%M"),
-                "nextAction": "Verified — maintain" if n.status == "corrected" else "Investigate in MINDTRACE",
-                "nodeType": n.node_type,
-                "mastery": masteries.get(n.topic_id) or 20,
-                "x": n.pos_x,
-                "y": n.pos_y,
-                "relations": [],
-            }
-            for n in nodes
-        ]
+    masteries = {
+        m.topic_id: m.proficiency
+        for m in db.query(TopicMastery).filter(TopicMastery.student_id == user.id).all()
     }
+
+    nodes = []
+    for idx, r in enumerate(rows):
+        next_node = rows[(idx + 1) % len(rows)] if len(rows) > 1 else None
+        relations = []
+        if next_node and next_node.id != r.id:
+            rel_label = "builds on" if r.status == "corrected" else "requires"
+            relations.append({"targetId": next_node.id, "label": rel_label})
+
+        next_action = (
+            "Concept verified — review periodically or explore advanced topics."
+            if r.status == "corrected"
+            else "Run a MINDTRACE investigation to resolve this misconception."
+        )
+        prof = masteries.get(r.topic_id)
+        mastery_val = prof if prof is not None else (90 if r.status == "corrected" else 45)
+
+        nodes.append(
+            {
+                "id": r.id,
+                "subjectName": subjects.get(r.subject_id, r.subject_id),
+                "topicName": topics.get(r.topic_id, r.topic_id),
+                "code": r.code,
+                "title": r.title,
+                "description": r.description,
+                "status": r.status,
+                "confidence": r.confidence,
+                "lastAttempt": r.updated_at.strftime("%Y-%m-%d %H:%M UTC")
+                if r.updated_at
+                else datetime.now(UTC).strftime("%Y-%m-%d"),
+                "nextAction": next_action,
+                "nodeType": r.node_type,
+                "mastery": mastery_val,
+                "x": r.pos_x,
+                "y": r.pos_y,
+                "relations": relations,
+            }
+        )
+
+    return {"nodes": nodes}
