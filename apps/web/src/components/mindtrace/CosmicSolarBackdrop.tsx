@@ -51,97 +51,96 @@ interface PlanetDef {
 
 const PLANETS: PlanetDef[] = [
   {
-    orbitRadius: 42,
-    radius: 3.2,
-    speed: 0.42,
-    initialAngle: 0.8,
-    litColor: "#fde68a",
-    darkColor: "#78350f",
-    glowColor: "rgba(251, 191, 36, 0.35)",
+    orbitRadius: 46,
+    radius: 5.5,
+    speed: 0.38,
+    initialAngle: 0.7,
+    litColor: "#fef08a",
+    darkColor: "#92400e",
+    glowColor: "rgba(251, 191, 36, 0.55)",
   },
   {
-    orbitRadius: 68,
-    radius: 5.8,
-    speed: 0.28,
-    initialAngle: 2.9,
-    litColor: "#fb923c",
-    darkColor: "#7c2d12",
-    glowColor: "rgba(251, 146, 60, 0.4)",
+    orbitRadius: 74,
+    radius: 9.5,
+    speed: 0.25,
+    initialAngle: 2.85,
+    litColor: "#fdba74",
+    darkColor: "#9a3412",
+    glowColor: "rgba(251, 146, 60, 0.6)",
   },
   {
-    orbitRadius: 96,
-    radius: 5.0,
-    speed: 0.2,
-    initialAngle: 5.1,
+    orbitRadius: 102,
+    radius: 8.8,
+    speed: 0.18,
+    initialAngle: 5.15,
     litColor: "#67e8f9",
-    darkColor: "#164e63",
-    glowColor: "rgba(34, 211, 238, 0.45)",
+    darkColor: "#155e75",
+    glowColor: "rgba(34, 211, 238, 0.65)",
     hasMoon: true,
   },
   {
-    orbitRadius: 158,
-    radius: 7.4,
-    speed: 0.11,
-    initialAngle: 5.75,
+    orbitRadius: 168,
+    radius: 11.5,
+    speed: 0.1,
+    initialAngle: 5.8,
     litColor: "#93c5fd",
     darkColor: "#1e3a8a",
-    glowColor: "rgba(96, 165, 250, 0.4)",
+    glowColor: "rgba(96, 165, 250, 0.55)",
   },
   {
-    orbitRadius: 204,
-    radius: 8.6,
-    speed: 0.075,
-    initialAngle: 0.55,
+    orbitRadius: 218,
+    radius: 13.0,
+    speed: 0.07,
+    initialAngle: 0.48,
     litColor: "#5eead4",
-    darkColor: "#134e4a",
-    glowColor: "rgba(45, 212, 191, 0.5)",
+    darkColor: "#115e59",
+    glowColor: "rgba(45, 212, 191, 0.68)",
     hasRing: true,
-    ringColor: "rgba(103, 232, 249, 0.55)",
+    ringColor: "rgba(125, 211, 252, 0.78)",
   },
 ];
 
-// Deterministic PRNG so SSR/client renders never drift
 function seeded(i: number, salt: number): number {
   const x = Math.sin(i * 12.9898 + salt * 78.233) * 43758.5453;
   return x - Math.floor(x);
 }
 
-const STARS: StarParticle[] = Array.from({ length: 160 }, (_, i) => ({
+const STARS: StarParticle[] = Array.from({ length: 165 }, (_, i) => ({
   x: (seeded(i, 1) - 0.5) * 1100,
   y: (seeded(i, 2) - 0.5) * 650,
   z: (seeded(i, 3) - 0.5) * 500,
-  size: seeded(i, 4) > 0.88 ? 1.8 : seeded(i, 5) > 0.5 ? 1.15 : 0.75,
-  alpha: 0.2 + seeded(i, 6) * 0.65,
+  size: seeded(i, 4) > 0.88 ? 1.9 : seeded(i, 5) > 0.5 ? 1.2 : 0.8,
+  alpha: 0.25 + seeded(i, 6) * 0.65,
   twinkleSpeed: 0.6 + seeded(i, 7) * 1.8,
   phase: seeded(i, 8) * Math.PI * 2,
 }));
 
-const ASTEROIDS: Asteroid[] = Array.from({ length: 240 }, (_, i) => {
-  const r = 114 + seeded(i, 11) * 28;
-  const palette = ["#e2e8f0", "#fde68a", "#cbd5e1", "#bae6fd"];
+const ASTEROIDS: Asteroid[] = Array.from({ length: 320 }, (_, i) => {
+  const r = 118 + seeded(i, 11) * 32;
+  const palette = ["#f8fafc", "#fde68a", "#cbd5e1", "#bae6fd"];
   return {
     radius: r,
     angle: seeded(i, 12) * Math.PI * 2,
-    speed: 0.045 + seeded(i, 13) * 0.035,
-    yOffset: (seeded(i, 14) - 0.5) * 6,
-    size: 0.7 + seeded(i, 15) * 1.3,
+    speed: 0.04 + seeded(i, 13) * 0.035,
+    yOffset: (seeded(i, 14) - 0.5) * 7,
+    size: 1.0 + seeded(i, 15) * 1.4,
     color: palette[i % palette.length],
   };
 });
 
-const SPIRAL_GALAXY: GalaxyPoint[] = Array.from({ length: 220 }, (_, i) => {
+const SPIRAL_GALAXY: GalaxyPoint[] = Array.from({ length: 300 }, (_, i) => {
   const arm = i % 2;
-  const t = (i / 220) * 3.8;
-  const spread = (seeded(i, 21) - 0.5) * (0.28 + t * 0.14);
-  const angle = t * 2.1 + arm * Math.PI + spread;
-  const dist = 3 + t * 14 + seeded(i, 22) * 5;
-  const colors = ["#f5f3ff", "#c4b5fd", "#a78bfa", "#bae6fd"];
+  const t = (i / 300) * 4.2;
+  const spread = (seeded(i, 21) - 0.5) * (0.22 + t * 0.12);
+  const angle = t * 2.25 + arm * Math.PI + spread;
+  const dist = 4 + t * 18 + seeded(i, 22) * 5;
+  const colors = ["#ffffff", "#e9d5ff", "#c4b5fd", "#a78bfa", "#bae6fd"];
   return {
     x: Math.cos(angle) * dist,
     y: (seeded(i, 23) - 0.5) * 4,
     z: Math.sin(angle) * dist,
-    size: i < 28 ? 1.6 : 0.75 + seeded(i, 24) * 0.9,
-    color: i < 24 ? "#ffffff" : colors[i % colors.length],
+    size: i < 36 ? 2.0 : 1.0 + seeded(i, 24) * 1.1,
+    color: i < 30 ? "#ffffff" : colors[i % colors.length],
   };
 });
 
@@ -193,7 +192,6 @@ export function CosmicSolarBackdrop({
       rotX: number,
       scale: number
     ) => {
-      // Rotate around Y then X
       const cosY = Math.cos(rotY);
       const sinY = Math.sin(rotY);
       const x1 = x * cosY - z * sinY;
@@ -222,17 +220,16 @@ export function CosmicSolarBackdrop({
 
       ctx.clearRect(0, 0, w, h);
 
-      // Subtle deep-space radial nebula vignette
       const bgGrad = ctx.createRadialGradient(
         w * 0.68,
         h * 0.48,
-        20,
+        24,
         w * 0.5,
         h * 0.5,
-        w * 0.78
+        w * 0.8
       );
-      bgGrad.addColorStop(0, "rgba(15, 23, 42, 0.45)");
-      bgGrad.addColorStop(0.5, "rgba(6, 11, 25, 0.25)");
+      bgGrad.addColorStop(0, "rgba(15, 23, 42, 0.5)");
+      bgGrad.addColorStop(0.55, "rgba(6, 11, 25, 0.28)");
       bgGrad.addColorStop(1, "rgba(2, 5, 13, 0)");
       ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, w, h);
@@ -253,14 +250,14 @@ export function CosmicSolarBackdrop({
 
       // 2. Crisp 3D Spiral Galaxy (upper-left)
       const galCx = w * 0.14;
-      const galCy = h * 0.27;
-      const galCore = ctx.createRadialGradient(galCx, galCy, 1, galCx, galCy, 26);
-      galCore.addColorStop(0, "rgba(255, 255, 255, 0.85)");
-      galCore.addColorStop(0.35, "rgba(196, 181, 253, 0.32)");
+      const galCy = h * 0.26;
+      const galCore = ctx.createRadialGradient(galCx, galCy, 2, galCx, galCy, 34);
+      galCore.addColorStop(0, "rgba(255, 255, 255, 0.95)");
+      galCore.addColorStop(0.35, "rgba(196, 181, 253, 0.42)");
       galCore.addColorStop(1, "rgba(139, 92, 246, 0)");
       ctx.fillStyle = galCore;
       ctx.beginPath();
-      ctx.arc(galCx, galCy, 26, 0, Math.PI * 2);
+      ctx.arc(galCx, galCy, 34, 0, Math.PI * 2);
       ctx.fill();
 
       for (const gp of SPIRAL_GALAXY) {
@@ -271,29 +268,28 @@ export function CosmicSolarBackdrop({
           galCx,
           galCy,
           camYaw * 0.3 + t * 0.04,
-          0.95 + tx * 0.01,
+          0.88 + tx * 0.01,
           zm
         );
         ctx.fillStyle = gp.color;
-        ctx.globalAlpha = 0.78;
+        ctx.globalAlpha = 0.88;
         ctx.beginPath();
-        ctx.arc(pt.sx, pt.sy, gp.size * Math.min(1.3, pt.p), 0, Math.PI * 2);
+        ctx.arc(pt.sx, pt.sy, gp.size * Math.min(1.35, pt.p), 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.globalAlpha = 1;
 
       // 3. Solar System (right-center, tilted 3D orbital plane)
-      const solarCx = w * 0.69;
-      const solarCy = h * 0.48;
+      const solarCx = w * 0.68;
+      const solarCy = h * 0.49;
       const solarYaw = camYaw * 0.65;
       const solarPitch = camPitch;
 
-      // Draw 7 crisp elliptical orbital rings
-      const orbitRadii = [42, 68, 96, 118, 138, 158, 204];
+      const orbitRadii = [46, 74, 102, 124, 144, 168, 218];
       for (let i = 0; i < orbitRadii.length; i++) {
         const r = orbitRadii[i];
         ctx.beginPath();
-        const steps = 84;
+        const steps = 90;
         for (let s = 0; s <= steps; s++) {
           const a = (s / steps) * Math.PI * 2;
           const pt = project(
@@ -311,15 +307,14 @@ export function CosmicSolarBackdrop({
         }
         ctx.strokeStyle =
           i === 3 || i === 4
-            ? "rgba(253, 230, 138, 0.09)"
+            ? "rgba(253, 230, 138, 0.16)"
             : i === 6
-              ? "rgba(103, 232, 249, 0.22)"
-              : "rgba(148, 163, 184, 0.2)";
-        ctx.lineWidth = i === 6 ? 1.1 : 0.85;
+              ? "rgba(103, 232, 249, 0.36)"
+              : "rgba(148, 163, 184, 0.32)";
+        ctx.lineWidth = i === 6 ? 1.25 : 0.95;
         ctx.stroke();
       }
 
-      // Collect depth-sorted renderables (Sun, Asteroids, Planets)
       type Renderable = { depth: number; draw: () => void };
       const queue: Renderable[] = [];
 
@@ -328,22 +323,22 @@ export function CosmicSolarBackdrop({
       queue.push({
         depth: sunPt.depth,
         draw: () => {
-          const sunR = 17 * sunPt.p;
+          const sunR = 20 * sunPt.p;
           const corona = ctx.createRadialGradient(
             sunPt.sx,
             sunPt.sy,
             sunR * 0.2,
             sunPt.sx,
             sunPt.sy,
-            sunR * 3.8
+            sunR * 4.0
           );
           corona.addColorStop(0, "rgba(255, 251, 235, 1)");
-          corona.addColorStop(0.24, "rgba(253, 230, 138, 0.88)");
-          corona.addColorStop(0.45, "rgba(245, 158, 11, 0.28)");
+          corona.addColorStop(0.25, "rgba(253, 230, 138, 0.9)");
+          corona.addColorStop(0.48, "rgba(245, 158, 11, 0.34)");
           corona.addColorStop(1, "rgba(245, 158, 11, 0)");
           ctx.fillStyle = corona;
           ctx.beginPath();
-          ctx.arc(sunPt.sx, sunPt.sy, sunR * 3.8, 0, Math.PI * 2);
+          ctx.arc(sunPt.sx, sunPt.sy, sunR * 4.0, 0, Math.PI * 2);
           ctx.fill();
 
           const core = ctx.createRadialGradient(
@@ -355,7 +350,7 @@ export function CosmicSolarBackdrop({
             sunR
           );
           core.addColorStop(0, "#ffffff");
-          core.addColorStop(0.65, "#fef3c7");
+          core.addColorStop(0.68, "#fef3c7");
           core.addColorStop(1, "#f59e0b");
           ctx.fillStyle = core;
           ctx.beginPath();
@@ -381,16 +376,16 @@ export function CosmicSolarBackdrop({
           depth: pt.depth,
           draw: () => {
             ctx.fillStyle = ast.color;
-            ctx.globalAlpha = pt.depth < 0 ? 0.85 : 0.45;
+            ctx.globalAlpha = pt.depth < 0 ? 0.92 : 0.62;
             ctx.beginPath();
-            ctx.arc(pt.sx, pt.sy, ast.size * Math.min(1.3, pt.p), 0, Math.PI * 2);
+            ctx.arc(pt.sx, pt.sy, ast.size * Math.min(1.4, pt.p), 0, Math.PI * 2);
             ctx.fill();
             ctx.globalAlpha = 1;
           },
         });
       }
 
-      // Planets (with Sun-facing directional shading + Saturn ring + Moon)
+      // Planets
       for (const pl of PLANETS) {
         const a = pl.initialAngle + t * pl.speed;
         const wx = Math.cos(a) * pl.orbitRadius;
@@ -401,29 +396,26 @@ export function CosmicSolarBackdrop({
           depth: pt.depth,
           draw: () => {
             const pr = pl.radius * pt.p;
-            // Atmospheric halo
-            const halo = ctx.createRadialGradient(pt.sx, pt.sy, pr * 0.4, pt.sx, pt.sy, pr * 2.4);
+            const halo = ctx.createRadialGradient(pt.sx, pt.sy, pr * 0.4, pt.sx, pt.sy, pr * 2.5);
             halo.addColorStop(0, pl.glowColor);
             halo.addColorStop(1, "rgba(0,0,0,0)");
             ctx.fillStyle = halo;
             ctx.beginPath();
-            ctx.arc(pt.sx, pt.sy, pr * 2.4, 0, Math.PI * 2);
+            ctx.arc(pt.sx, pt.sy, pr * 2.5, 0, Math.PI * 2);
             ctx.fill();
 
-            // Back half of ring if ringed
             if (pl.hasRing && pl.ringColor) {
               ctx.save();
               ctx.translate(pt.sx, pt.sy);
               ctx.rotate(-0.28);
               ctx.beginPath();
-              ctx.ellipse(0, 0, pr * 2.2, pr * 0.62, 0, Math.PI, Math.PI * 2);
+              ctx.ellipse(0, 0, pr * 2.25, pr * 0.64, 0, Math.PI, Math.PI * 2);
               ctx.strokeStyle = pl.ringColor;
-              ctx.lineWidth = Math.max(1.2, pr * 0.22);
+              ctx.lineWidth = Math.max(1.8, pr * 0.24);
               ctx.stroke();
               ctx.restore();
             }
 
-            // Directional shading pointing toward Sun
             const dx = sunPt.sx - pt.sx;
             const dy = sunPt.sy - pt.sy;
             const len = Math.max(1, Math.hypot(dx, dy));
@@ -442,34 +434,31 @@ export function CosmicSolarBackdrop({
             ctx.arc(pt.sx, pt.sy, pr, 0, Math.PI * 2);
             ctx.fill();
 
-            // Front half of ring
             if (pl.hasRing && pl.ringColor) {
               ctx.save();
               ctx.translate(pt.sx, pt.sy);
               ctx.rotate(-0.28);
               ctx.beginPath();
-              ctx.ellipse(0, 0, pr * 2.2, pr * 0.62, 0, 0, Math.PI);
+              ctx.ellipse(0, 0, pr * 2.25, pr * 0.64, 0, 0, Math.PI);
               ctx.strokeStyle = pl.ringColor;
-              ctx.lineWidth = Math.max(1.2, pr * 0.22);
+              ctx.lineWidth = Math.max(1.8, pr * 0.24);
               ctx.stroke();
               ctx.restore();
             }
 
-            // Tiny orbiting moon
             if (pl.hasMoon) {
               const ma = t * 1.4;
-              const mx = pt.sx + Math.cos(ma) * pr * 2.1;
+              const mx = pt.sx + Math.cos(ma) * pr * 2.15;
               const my = pt.sy + Math.sin(ma) * pr * 0.85;
-              ctx.fillStyle = "#e2e8f0";
+              ctx.fillStyle = "#f1f5f9";
               ctx.beginPath();
-              ctx.arc(mx, my, Math.max(1.1, pr * 0.26), 0, Math.PI * 2);
+              ctx.arc(mx, my, Math.max(2.0, pr * 0.28), 0, Math.PI * 2);
               ctx.fill();
             }
           },
         });
       }
 
-      // Painter's algorithm: draw farthest objects first
       queue.sort((a, b) => b.depth - a.depth);
       for (const item of queue) {
         item.draw();

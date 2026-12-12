@@ -236,6 +236,27 @@ export default function MindtraceStarMapPage() {
         </div>
       </div>
 
+      {/* Star Map Feature Info Strip */}
+      <div className="glass-panel flex flex-col justify-between gap-3 rounded-xl px-4 py-3 sm:flex-row sm:items-center">
+        <div className="text-xs leading-relaxed text-slate-300">
+          <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-cyan-300">
+            MINDTRACE Neural Cartography ·{" "}
+          </span>
+          Each star represents a concept or skill from your diagnostics and MINDTRACE sessions—star size scales with verified mastery %, and orbital links show how misconceptions connect.
+        </div>
+        <div className="flex shrink-0 flex-wrap items-center gap-2 font-mono text-[10px]">
+          <span className="rounded-full border border-slate-700 bg-slate-950/70 px-2.5 py-1 text-slate-300">
+            {starMapNodes.length} Nodes
+          </span>
+          <span className="rounded-full border border-emerald-400/35 bg-emerald-500/10 px-2.5 py-1 text-emerald-300">
+            {starMapNodes.filter((n) => n.status === "corrected").length} Corrected
+          </span>
+          <span className="rounded-full border border-amber-400/35 bg-amber-500/10 px-2.5 py-1 text-amber-300">
+            {starMapNodes.filter((n) => n.status !== "corrected").length} Active
+          </span>
+        </div>
+      </div>
+
       {/* Main Split View: 3D Constellation Canvas + Right ALL NODES Panel */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         {/* Left 3D Constellation Map */}
