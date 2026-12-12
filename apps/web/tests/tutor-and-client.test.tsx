@@ -16,6 +16,7 @@ vi.mock("@/context/AppStateContext", () => ({
       preferredLanguage: "en",
       isAuthenticated: true,
     },
+    setLanguage: vi.fn(),
     subjects: [
       { id: "subj-python", name: "Python Programming", slug: "python", description: "", accent: "cyan", topics: [] },
       { id: "subj-dbms", name: "Database Management Systems", slug: "dbms", description: "", accent: "indigo", topics: [] },
