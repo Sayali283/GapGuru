@@ -65,23 +65,12 @@ Target response_language code: {language} ({lang_label})
 """
 
 
-def build_tutor_prompt(
-    subject_name: str,
-    topic_name: str | None,
-    language: str,
-    history: list[dict],
-    user_message: str,
-) -> str:
-    lang_label = LANGUAGE_NAMES.get(language, "English")
-    topic_part = f" (Topic: {topic_name})" if topic_name else ""
-    recent = "\n".join(f"{m['role'].upper()}: {m['message']}" for m in history[-6:])
-    return f"""PROMPT_VERSION: tutor-v1
-You are GapGuru's multilingual AI tutor for college students studying {subject_name}{topic_part}.
-Respond in {lang_label}. Keep technical terms in English when translating them would reduce clarity.
-Be concise, use concrete examples, and never fabricate facts.
+from app.ai.prompts.tutor.tutor_prompts import build_tutor_prompt
 
-Recent conversation:
-{recent}
-
-Student question: {user_message}
-"""
+__all__ = [
+    "LANGUAGE_NAMES",
+    "build_challenge_prompt",
+    "build_diagnosis_prompt",
+    "build_teachback_prompt",
+    "build_tutor_prompt",
+]

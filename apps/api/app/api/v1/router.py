@@ -8,9 +8,10 @@ from app.ai.prompts.mindtrace_prompts import (
     build_challenge_prompt,
     build_diagnosis_prompt,
     build_teachback_prompt,
-    build_tutor_prompt,
 )
+from app.ai.prompts.tutor.tutor_prompts import build_tutor_prompt
 from app.core.errors import AppError
+from app.core.rate_limit import check_ai_rate_limit
 from app.core.security import (
     create_access_token,
     get_current_user,
@@ -615,6 +616,7 @@ def send_tutor_message(
     session_id: str,
     payload: TutorMessageCreateRequest,
     user: Profile = Depends(get_current_user),
+    _rate_limit: None = Depends(check_ai_rate_limit),
     db: Session = Depends(get_db),
 ):
     session = (
@@ -637,12 +639,33 @@ def send_tutor_message(
     )
     history = [{"role": m.role, "message": m.message} for m in history_rows]
 
+    mastery_rows = (
+        db.query(TopicMastery, Topic)
+        .join(Topic, TopicMastery.topic_id == Topic.id)
+        .filter(
+            TopicMastery.student_id == user.id,
+            Topic.subject_id == session.subject_id,
+        )
+        .all()
+    )
+    skill_gaps = [
+        {
+            "topic_id": t.id,
+            "topic_name": t.name,
+            "proficiency": tm.proficiency,
+            "gap": max(0, tm.target - tm.proficiency) if tm.proficiency is not None else None,
+        }
+        for tm, t in mastery_rows
+        if tm.proficiency is None or tm.proficiency < tm.target
+    ]
+
     prompt = build_tutor_prompt(
         subject_name=subj.name if subj else session.subject_id,
         topic_name=topic.name if topic else None,
         language=lang,
         history=history,
         user_message=payload.message,
+        skill_gaps=skill_gaps,
     )
 
     try:
@@ -767,6 +790,7 @@ def submit_mindtrace_reasoning(
     session_id: str,
     payload: ReasoningRequest,
     user: Profile = Depends(get_current_user),
+    _rate_limit: None = Depends(check_ai_rate_limit),
     db: Session = Depends(get_db),
 ):
     session = (
@@ -882,6 +906,7 @@ def submit_mindtrace_reasoning(
 def get_mindtrace_challenge(
     session_id: str,
     user: Profile = Depends(get_current_user),
+    _rate_limit: None = Depends(check_ai_rate_limit),
     db: Session = Depends(get_db),
 ):
     session = (
@@ -929,6 +954,7 @@ def submit_mindtrace_teachback(
     session_id: str,
     payload: TeachbackRequest,
     user: Profile = Depends(get_current_user),
+    _rate_limit: None = Depends(check_ai_rate_limit),
     db: Session = Depends(get_db),
 ):
     session = (

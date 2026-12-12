@@ -187,6 +187,22 @@ export const apiClient = {
       body: JSON.stringify({ subject_id, language, topic_id }),
     }),
 
+  listTutorSessions: () =>
+    request<{
+      sessions: {
+        id: string;
+        subject_id: string;
+        language: SupportedLanguage;
+        messages: {
+          id: string;
+          role: "user" | "assistant";
+          content: string;
+          language: SupportedLanguage;
+          timestamp: string;
+        }[];
+      }[];
+    }>("/tutor/sessions"),
+
   sendTutorMessage: (
     session_id: string,
     message: string,

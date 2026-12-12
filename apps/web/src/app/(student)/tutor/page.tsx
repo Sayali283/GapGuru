@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Bot, Send, Sparkles, User } from "lucide-react";
 import { useAppState } from "@/context/AppStateContext";
 import { generateTutorReply, LANGUAGE_LABELS } from "@/data/mockCurriculum";
@@ -13,13 +13,40 @@ const QUICK_PROMPTS = [
 ];
 
 export default function TutorPage() {
-  const { profile, subjects, tutorMessages, addTutorMessage, backendOnline } =
-    useAppState();
+  const {
+    profile,
+    subjects,
+    tutorMessages,
+    setTutorMessages,
+    addTutorMessage,
+    backendOnline,
+  } = useAppState();
   const [selectedSubjectId, setSelectedSubjectId] = useState(subjects[0].id);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!backendOnline || !getStoredToken()) return;
+    let cancelled = false;
+    apiClient
+      .listTutorSessions()
+      .then((res) => {
+        if (cancelled) return;
+        const match = res.sessions.find(
+          (s) => s.subject_id === selectedSubjectId && s.messages.length > 0
+        );
+        if (match) {
+          setSessionId(match.id);
+          setTutorMessages(match.messages);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [backendOnline, selectedSubjectId, setTutorMessages]);
 
   const selectedSubject =
     subjects.find((s) => s.id === selectedSubjectId)?.name ?? subjects[0].name;
